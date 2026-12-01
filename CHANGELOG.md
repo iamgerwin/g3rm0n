@@ -6,6 +6,12 @@ All notable changes to g3rm0n are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- For contributors: the release check's Windows jobs no longer fail after a good
+  install. The step showed the first lines of `g3rm0n --once` by cutting its output
+  short, which ends g3rm0n with an error code.
+
 ## [0.2.0] - 2026-12-01
 
 ### Added
