@@ -6,6 +6,11 @@ All notable changes to g3rm0n are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- For contributors: CI and the release check run on macOS 15 and 26. GitHub retired
+  the macOS 14 runners, so those jobs were cancelled on every run.
+
 ## [0.1.8] - 2026-12-01
 
 ### Fixed

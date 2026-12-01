@@ -45,4 +45,4 @@ optional for small additions that change no existing behavior); otherwise patch.
    CHANGELOG section as the notes.
 7. Check the one-line installer against the new release in a clean `HOME`, on Linux
    and on macOS. The `release-check` workflow does this on every published release
-   (Ubuntu 22.04/24.04, macOS 14/15, with macOS's own `/bin/bash`); make sure it's green.
+   (Ubuntu 22.04/24.04, macOS 15/26, with macOS's own `/bin/bash`); make sure it's green.
