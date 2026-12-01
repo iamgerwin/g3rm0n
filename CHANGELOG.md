@@ -6,6 +6,14 @@ All notable changes to g3rm0n are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- **The Claude panel shows your real plan.** It's now read from the login's
+  subscription type (`pro`, `max`, `team`, ...) instead of its rate-limit tier, an
+  internal value that can hold code names unrelated to your plan (a Team seat showed
+  as "raven plan"). The tier is still used when it refines the plan, so Max stays
+  "max 5x" or "max 20x".
+
 ## [0.1.7] - 2026-10-18
 
 ### Changed
