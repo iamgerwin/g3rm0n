@@ -21,12 +21,14 @@ keymap_init() {
   done
 }
 
-keymap_key_for_section() { # section -> its digit
+keymap_key_for_section_r() { # section -> REPLY: its digit (empty for an unknown section)
   local i
+  REPLY=""
   for (( i = 0; i < ${#G3_SECTIONS[@]}; i++ )); do
-    [[ ${G3_SECTIONS[i]} == "$1" ]] && { printf '%d' $(( i + 1 )); return; }
+    [[ ${G3_SECTIONS[i]} == "$1" ]] && { REPLY=$(( i + 1 )); return; }
   done
 }
+keymap_key_for_section() { keymap_key_for_section_r "$1"; printf '%s' "$REPLY"; }
 
 keymap_action() { # key -> action ("refresh" for unbound keys, as before folding existed)
   printf '%s' "${KEYMAP[$1]:-refresh}"

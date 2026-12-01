@@ -34,6 +34,20 @@ pty_run() {
 # iso_utc <epoch> -> 2026-10-18T17:00:00 (UTC), with GNU or BSD date
 iso_utc() { date -u -d "@$1" +%FT%T 2>/dev/null || date -u -r "$1" +%FT%T; }
 
+# count_subshells <cmd...> -> runs cmd in this shell and prints how many subshells it
+# started (command substitutions, process substitutions, pipelines, background jobs).
+# Code that runs every frame must start next to none: see rules/02-code-style.md.
+count_subshells() {
+  local trace main=$BASHPID old=$PS4
+  trace=$(mktemp)
+  exec 8>"$trace"
+  BASH_XTRACEFD=8 PS4='+ $BASHPID '
+  set -x; "$@" >/dev/null; set +x
+  PS4=$old; unset BASH_XTRACEFD; exec 8>&-
+  awk -v m="$main" '/^\++ [0-9]+ / && $2 != m && !seen[$2]++ { n++ } END { print n + 0 }' "$trace"
+  rm -f "$trace"
+}
+
 # show_on_fail <text> : in CI, print the output a failed check looked at (indented),
 # so a failure on a remote runner can be diagnosed from its log alone
 show_on_fail() { [[ -n ${CI:-} ]] && sed -n '1,30s/^/        | /p' <<<"$1" >&2; return 0; }

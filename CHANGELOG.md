@@ -22,10 +22,14 @@ All notable changes to g3rm0n are documented here. The format follows
 
 ### Changed
 
-- **Lighter frames.** Padding, bars and the two-column layout are now measured and
-  colored in-process instead of in subshells, which a frame started dozens of. The
-  screen is drawn exactly as before, with less work on every platform (it matters
-  most on Windows, where starting a subshell is slow).
+- **Much lighter frames.** Drawing one frame started about 180 subshells with every
+  panel on; it now starts 3. The screen is drawn exactly as before, with far less
+  work on every platform, and on Windows, where a subshell is slow, a frame no longer
+  takes over a second. The AI panels also stopped running `stat` and `awk` for every
+  frame: they read them again only after a refresh.
+- For contributors: formatters come in pairs (`name_r` returns in `REPLY`, `name`
+  prints), `panel_row label text` adds a row, and the tests count the subshells of a
+  frame (`rules/02-code-style.md`).
 - For contributors: CI and the release check run on macOS 15 and 26. GitHub retired
   the macOS 14 runners, so those jobs were cancelled on every run.
 

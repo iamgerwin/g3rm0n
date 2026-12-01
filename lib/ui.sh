@@ -15,21 +15,24 @@ ui_len() { # visible width (ANSI color codes stripped)
   printf '%d' "${#s}"
 }
 
-# The helpers below measure and color in-process. They run for every row of every
-# frame, and a subshell costs tens of milliseconds on Windows (about one on Linux).
-ui_pad() { # text width -> text right-padded to width
+# The helpers below come in pairs, like the formatters in core.sh: `name_r` leaves its
+# result in REPLY without a subshell (for anything that runs every frame), `name`
+# prints it.
+ui_pad_r() { # text width -> text right-padded to width
   local s=${1//$'\e'\[*([0-9;])m/}
-  if (( ${#s} >= $2 )); then printf '%s' "$1"; else printf '%s%*s' "$1" $(( $2 - ${#s} )) ''; fi
+  if (( ${#s} >= $2 )); then REPLY=$1; else printf -v REPLY '%s%*s' "$1" $(( $2 - ${#s} )) ''; fi
 }
+ui_pad() { ui_pad_r "$@"; printf '%s' "$REPLY"; }
 
-ui_label() { ui_pad "$1" 7; }   # left column of every panel row
+ui_label_r() { ui_pad_r "$1" 7; }   # left column of every panel row
+ui_label() { ui_pad_r "$1" 7; printf '%s' "$REPLY"; }
 
 # ui_title <icon> <name> [marker] [summary] [key] -> one title row, G3_W columns wide:
 #   "◉ CPU ────────────────"                       plain (one-shot output)
 #   "▾ ◉ CPU ──────────── 1"                        live: fold marker and shortcut key
 #   "▸ ◉ CPU · 24% · load 1.12 ──────────── 1"      folded: summary in the title
 # A summary that doesn't fit drops its last " · " parts; it is never cut mid-part.
-ui_title() {
+ui_title_r() {
   local head="${3:+$3 }$c_bold$1 $2$c_off" tail="${5:+ $c_dim${5:-}$c_off}" sum=${4:-} t used fill
   # visible widths, measured in-process (no subshells: this runs for every panel, every frame)
   t=${head//$'\e'\[*([0-9;])m/}; used=${#t}
@@ -47,8 +50,9 @@ ui_title() {
   fi
   fill=$(( G3_W - used ))
   (( fill < 0 )) && fill=0
-  printf '%s %s%s%s%s' "$head" "$c_dim" "${G3_LINE:0:fill}" "$c_off" "$tail"
+  REPLY="$head $c_dim${G3_LINE:0:fill}$c_off$tail"
 }
+ui_title() { ui_title_r "$@"; printf '%s' "$REPLY"; }
 
 # ui_term_size -> UI_COLS UI_ROWS. Asks the terminal itself (stty on /dev/tty, the same
 # on GNU and BSD). `tput cols` inside $(...) is not used: macOS's tput only looks at
@@ -66,30 +70,34 @@ ui_term_size() {
   return 0
 }
 
-ui_tone() { # pct -> color for that load level
-  if (( $1 < 60 )); then printf '%s' "$c_green"
-  elif (( $1 < 85 )); then printf '%s' "$c_yellow"
-  else printf '%s' "$c_red"; fi
+ui_tone_r() { # pct -> color for that load level
+  if (( $1 < 60 )); then REPLY=$c_green
+  elif (( $1 < 85 )); then REPLY=$c_yellow
+  else REPLY=$c_red; fi
 }
+ui_tone() { ui_tone_r "$@"; printf '%s' "$REPLY"; }
 
-ui_bar() { # pct [width]
+ui_bar_r() { # pct [width]
   local p=${1%.*} w=${2:-16} on tone=$c_red
   [[ $p =~ ^-?[0-9]+$ ]] || p=0
   (( p < 0 )) && p=0; (( p > 100 )) && p=100
   on=$(( (p * w + 50) / 100 ))
   (( p > 0 && on == 0 )) && on=1
   (( p < 85 )) && tone=$c_yellow; (( p < 60 )) && tone=$c_green   # the levels of ui_tone
-  printf '%s%s%s%s%s' "$tone" "${G3_FILL:0:on}" "$c_dim" "${G3_TRACK:0:w-on}" "$c_off"
+  REPLY="$tone${G3_FILL:0:on}$c_dim${G3_TRACK:0:w-on}$c_off"
 }
+ui_bar() { ui_bar_r "$@"; printf '%s' "$REPLY"; }
 
+ui_pct_r() { printf -v REPLY '%4s%%' "${1%.*}"; }
 ui_pct() { printf '%4s%%' "${1%.*}"; }
 
-ui_spark() { # values... -> sparkline scaled to the largest value
-  local v max=1 out=""
+ui_spark_r() { # values... -> sparkline scaled to the largest value
+  local v max=1
+  REPLY=""
   for v in "$@"; do (( v > max )) && max=$v; done
-  for v in "$@"; do out+=${G3_SPARK[v * 7 / max]}; done
-  printf '%s' "$out"
+  for v in "$@"; do REPLY+=${G3_SPARK[v * 7 / max]}; done
 }
+ui_spark() { ui_spark_r "$@"; printf '%s' "$REPLY"; }
 
 # ui_grid cols item... : item = "group:ARRAY". Each ARRAY is one panel (one row per
 # element, title first). Consecutive panels of the same group share a row when the

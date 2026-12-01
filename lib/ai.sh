@@ -224,12 +224,13 @@ ai_hint_openrouter() { printf 'check %s' "$(ai_ref openrouter | sed 's/^env://')
 
 # ---- cache + background refresh ----------------------------------------------
 
-ai_ttl() { # id -> seconds between calls: config <id>.refresh, else AI_REFRESH, else AI_TTL (60 at least)
+ai_ttl_r() { # id -> REPLY: seconds between calls: config <id>.refresh, else AI_REFRESH, else AI_TTL (60 at least)
   local v=${CFG[$1.refresh]:-}
   [[ $v =~ ^[0-9]+$ ]] || v=${AI_REFRESH[$1]:-$AI_TTL}   # unset or not a number: the default
   (( v < 60 )) && v=60
-  printf '%d' "$v"
+  printf -v REPLY '%d' "$v"
 }
+ai_ttl() { ai_ttl_r "$1"; printf '%s' "$REPLY"; }
 
 # AI_DIR/<id>.status holds "code next-attempt-epoch consecutive-429s". It is shared by
 # every running g3rm0n, so they all wait for the same next attempt.
@@ -239,7 +240,7 @@ ai_stale() { # id -> true when the provider may be called again
   read -r code next _ <"$f" 2>/dev/null
   if [[ $next =~ ^[0-9]+$ ]] && (( next > 0 )); then (( EPOCHSECONDS >= next )); return; fi
   # a status file from before 0.1.6 holds only the code
-  ttl=$(ai_ttl "$1"); [[ $code == 429 ]] && ttl=$(( ttl * 5 ))
+  ai_ttl_r "$1"; ttl=$REPLY; [[ $code == 429 ]] && ttl=$(( ttl * 5 ))
   t=$(plat_mtime "$f"); t=${t:-0}
   (( EPOCHSECONDS - t >= ttl ))
 }
@@ -292,31 +293,39 @@ ai_tick() { # id [sync] -> start a refresh when due; never blocks a live frame
 
 # ---- panels --------------------------------------------------------------------
 
-ai_win_label() { # seconds -> "5h" / "Week" / "30d"; a non-number is already a label
+ai_win_label_r() { # seconds -> REPLY: "5h" / "Week" / "30d"; a non-number is already a label
   local s=$1
-  [[ $s =~ ^[0-9]+$ ]] || { printf '%s' "$s"; return; }
-  if (( s == 604800 )); then printf 'Week'
-  elif (( s % 86400 == 0 )); then printf '%dd' $(( s / 86400 ))
-  else printf '%dh' $(( s / 3600 )); fi
+  [[ $s =~ ^[0-9]+$ ]] || { REPLY=$s; return; }
+  if (( s == 604800 )); then REPLY=Week
+  elif (( s % 86400 == 0 )); then printf -v REPLY '%dd' $(( s / 86400 ))
+  else printf -v REPLY '%dh' $(( s / 3600 )); fi
 }
+ai_win_label() { ai_win_label_r "$1"; printf '%s' "$REPLY"; }
 
-ai_money() { # currency amount -> "$8.20" / "¥12.34" / "12.34 EUR"; "-" passes through
-  [[ -z $2 || $2 == - ]] && { printf -- '-'; return; }
+ai_money_r() { # currency amount -> REPLY: "$8.20" / "¥12.34" / "12.34 EUR"; "-" passes through
+  [[ -z $2 || $2 == - ]] && { REPLY=-; return; }
   local n; printf -v n '%.2f' "$2" 2>/dev/null || n=$2
-  case $1 in USD) printf '$%s' "$n" ;; CNY) printf '¥%s' "$n" ;; *) printf '%s %s' "$n" "$1" ;; esac
+  case $1 in USD) REPLY="\$$n" ;; CNY) REPLY="¥$n" ;; *) REPLY="$n $1" ;; esac
 }
+ai_money() { ai_money_r "$@"; printf '%s' "$REPLY"; }
 
-ai_window_row() { # pct window reset_epoch
-  local note="window idle" pct=$1
+ai_window_row_r() { # pct window reset_epoch -> REPLY: one window row
+  local note="window idle" pct=$1 label bar
   if (( $3 > 0 && $3 <= EPOCHSECONDS )); then
     # the cached window has reset since it was read: a new one starts empty (an
     # estimate, marked "~", until the next successful refresh)
-    pct="~0" note="new window · reset $(g3_ago $(( EPOCHSECONDS - $3 ))) ago"
+    g3_ago_r $(( EPOCHSECONDS - $3 ))
+    pct="~0" note="new window · reset $REPLY ago"
   elif (( $3 > 0 )); then
-    note="resets in $(g3_duration $(( $3 - EPOCHSECONDS )))"
+    g3_duration_r $(( $3 - EPOCHSECONDS ))
+    note="resets in $REPLY"
   fi
-  printf '%s%s %s %s' "$(ui_label "$(ai_win_label "$2")")" "$(ui_bar "${pct#\~}" 10)" "$(ui_pct "$pct")" "${c_dim}· ${note}${c_off}"
+  ai_win_label_r "$2"; ui_label_r "$REPLY"; label=$REPLY
+  ui_bar_r "${pct#\~}" 10; bar=$REPLY
+  ui_pct_r "$pct"
+  REPLY="$label$bar $REPLY ${c_dim}· ${note}${c_off}"
 }
+ai_window_row() { ai_window_row_r "$@"; printf '%s' "$REPLY"; }
 
 ai_title() { # id -> "AI Tokens · Claude" / "AI Credits · OpenRouter"
   if [[ ${AI_KIND[$1]} == credits ]]; then printf 'AI Credits · %s' "${AI_NAME[$1]}"
@@ -324,39 +333,69 @@ ai_title() { # id -> "AI Tokens · Claude" / "AI Credits · OpenRouter"
 }
 ai_icon() { if [[ ${AI_KIND[$1]} == credits ]]; then printf '◆'; else printf '✦'; fi; }
 
+# Two readings the panels need cost a process each: when the cached numbers were
+# written (stat) and how much of a prepaid balance is spent (awk does the decimals).
+# Both change only when a refresh rewrote the files, so they are kept until then.
+declare -gA AI_SEEN=() AI_ROW_AT=() AI_SPENT_OF=() AI_SPENT=()
+
+ai_row_time_r() { # id status-line -> REPLY: when the cached row was written (epoch, may be empty)
+  # every refresh rewrites the status file, so the same status means the same row
+  if [[ ${AI_SEEN[$1]:-} != "$2" || -z ${AI_ROW_AT[$1]:-} ]]; then
+    AI_ROW_AT[$1]=$(plat_mtime "$AI_DIR/$1.row")
+    AI_SEEN[$1]=$2
+  fi
+  REPLY=${AI_ROW_AT[$1]}
+}
+
+ai_spent_r() { # id left total -> REPLY: percent spent, empty when there is no total
+  local key="$2/$3"
+  if [[ ${AI_SPENT_OF[$1]:-} != "$key" ]]; then
+    AI_SPENT[$1]=""
+    if [[ $3 != - && $2 != - ]] && awk -v t="$3" 'BEGIN { exit !(t > 0) }'; then
+      AI_SPENT[$1]=$(awk -v l="$2" -v t="$3" 'BEGIN { p = (t - l) * 100 / t; if (p < 0) p = 0; printf "%d", p }')
+    fi
+    AI_SPENT_OF[$1]=$key
+  fi
+  REPLY=${AI_SPENT[$1]}
+}
+
 # ai_panel id -> PANEL_BODY + PANEL_SUM in the standard layout for its kind.
 # Cached numbers always stay on screen. When they aren't fresh, the panel says how
 # old they are and when the next attempt is ("12m ago · retry 4m"), instead of
 # hiding them behind an error; a Status row appears only when there is nothing to
 # show yet, or when the user has to act (login expired or missing).
 ai_panel() {
-  local id=$1 kind=${AI_KIND[$1]} code="" next="" what="Login" bad="expired" note="" age wait
+  local id=$1 kind=${AI_KIND[$1]} code="" next="" rest="" what="Login" bad="expired" note="" age wait
   [[ $kind == credits ]] && { what="Key"; bad="rejected"; }
   PANEL_BODY=() PANEL_SUM=""
-  [[ -r $AI_DIR/$id.status ]] && read -r code next _ <"$AI_DIR/$id.status"
+  [[ -r $AI_DIR/$id.status ]] && read -r code next rest <"$AI_DIR/$id.status"
+  rest="$code $next $rest"
   [[ $next =~ ^[0-9]+$ ]] || next=0
   wait=$(( next > EPOCHSECONDS ? next - EPOCHSECONDS : 0 ))
   case $code in
-    401|403) PANEL_BODY+=("$(ui_label "$what")${c_yellow}${bad}${c_off} ${c_dim}· $("ai_hint_$id")${c_off}")
+    401|403) panel_row "$what" "${c_yellow}${bad}${c_off} ${c_dim}· $("ai_hint_$id")${c_off}"
              PANEL_SUM="${c_yellow}${what,,} ${bad}${c_off}" ;;
-    nologin) PANEL_BODY+=("$(ui_label "$what")${c_dim}missing · $("ai_hint_$id")${c_off}")
+    nologin) panel_row "$what" "${c_dim}missing · $("ai_hint_$id")${c_off}"
              PANEL_SUM="${what,,} missing" ;;
   esac
   if [[ ! -r $AI_DIR/$id.row ]]; then
     case $code in
-      000) PANEL_BODY+=("$(ui_label Status)${c_dim}offline · retrying${c_off}"); PANEL_SUM="offline" ;;
-      429) PANEL_BODY+=("$(ui_label Status)${c_yellow}rate limited${c_off} ${c_dim}· retrying in $(g3_ago "$wait")${c_off}")
+      000) panel_row Status "${c_dim}offline · retrying${c_off}"; PANEL_SUM="offline" ;;
+      429) g3_ago_r "$wait"
+           panel_row Status "${c_yellow}rate limited${c_off} ${c_dim}· retrying in $REPLY${c_off}"
            PANEL_SUM="${c_yellow}rate limited${c_off}" ;;
       401|403|nologin) ;;
       *) PANEL_BODY+=("${c_dim}fetching usage…${c_off}"); PANEL_SUM="fetching…" ;;
     esac
     return
   fi
-  age=$(plat_mtime "$AI_DIR/$id.row"); age=$(( EPOCHSECONDS - ${age:-$EPOCHSECONDS} ))
-  if [[ $code != 200 ]] || (( age > 2 * $(ai_ttl "$id") )); then
-    note="${c_dim}· $(g3_ago "$age") ago${c_off}"
+  ai_row_time_r "$id" "$rest"; age=$(( EPOCHSECONDS - ${REPLY:-$EPOCHSECONDS} ))
+  ai_ttl_r "$id"
+  if [[ $code != 200 ]] || (( age > 2 * REPLY )); then
+    g3_ago_r "$age"
+    note="${c_dim}· $REPLY ago${c_off}"
     case $code in
-      429) note+=" ${c_dim}·${c_off} ${c_yellow}retry $(g3_ago "$wait")${c_off}" ;;
+      429) g3_ago_r "$wait"; note+=" ${c_dim}·${c_off} ${c_yellow}retry $REPLY${c_off}" ;;
       000) note+=" ${c_dim}· offline${c_off}" ;;
     esac
   fi
@@ -364,36 +403,45 @@ ai_panel() {
 }
 
 ai_body_tokens() { # appends to PANEL_BODY: both windows, then headroom in the short one
-  local plan p1 w1 r1 p2 w2 r2 left est=""
+  local plan p1 w1 r1 p2 w2 r2 left est="" l1 l2
   IFS=$'\t' read -r plan p1 w1 r1 p2 w2 r2 <"$AI_DIR/$1.row"
-  PANEL_BODY+=("$(ai_window_row "$p1" "$w1" "$r1")")
-  PANEL_BODY+=("$(ai_window_row "$p2" "$w2" "$r2")")
+  ai_window_row_r "$p1" "$w1" "$r1"; PANEL_BODY+=("$REPLY")
+  ai_window_row_r "$p2" "$w2" "$r2"; PANEL_BODY+=("$REPLY")
   # a window that has reset since the last read starts over (estimate until refreshed)
   (( r1 > 0 && r1 <= EPOCHSECONDS )) && { p1=0; est="~"; }
   (( r2 > 0 && r2 <= EPOCHSECONDS )) && p2=0
   left=$(( 100 - ${p1%.*} )); (( left < 0 )) && left=0
-  PANEL_BODY+=("$(ui_label Left)${c_bold}${est}${left}%${c_off} of $(ai_win_label "$w1") window ${note:-${c_dim}· ${plan} plan${c_off}}")
-  local l2; l2=$(ai_win_label "$w2"); [[ $l2 == Week ]] && l2=wk
-  [[ -n $PANEL_SUM ]] || PANEL_SUM="$(ai_win_label "$w1") $(ui_tone "${p1%.*}")${est}${p1%.*}%${c_off} · ${l2,,} ${p2%.*}%"
+  ai_win_label_r "$w1"; l1=$REPLY
+  panel_row Left "${c_bold}${est}${left}%${c_off} of $l1 window ${note:-${c_dim}· ${plan} plan${c_off}}"
+  ai_win_label_r "$w2"; l2=$REPLY; [[ $l2 == Week ]] && l2=wk
+  ui_tone_r "${p1%.*}"
+  [[ -n $PANEL_SUM ]] || PANEL_SUM="$l1 ${REPLY}${est}${p1%.*}%${c_off} · ${l2,,} ${p2%.*}%"
 }
 
 ai_body_credits() { # appends to PANEL_BODY: balance, spend, provider detail
-  local cur left total day week month label detail pct
+  local cur left total day week month label detail pct bar p m_left m
   IFS=$'\t' read -r cur left total day week month label detail <"$AI_DIR/$1.row"
-  if [[ $total != - && $left != - ]] && awk -v t="$total" 'BEGIN { exit !(t > 0) }'; then
-    pct=$(awk -v l="$left" -v t="$total" 'BEGIN { p = (t - l) * 100 / t; if (p < 0) p = 0; printf "%d", p }')
-    PANEL_BODY+=("$(ui_label Spent)$(ui_bar "$pct" 10) $(ui_pct "$pct") ${c_dim}·${c_off} ${c_bold}$(ai_money "$cur" "$left")${c_off}${c_dim} left of $(ai_money "$cur" "$total")${c_off}")
+  ai_money_r "$cur" "$left"; m_left=$REPLY
+  ai_spent_r "$1" "$left" "$total"; pct=$REPLY
+  if [[ -n $pct ]]; then
+    ui_bar_r "$pct" 10; bar=$REPLY
+    ui_pct_r "$pct"; p=$REPLY
+    ai_money_r "$cur" "$total"
+    panel_row Spent "$bar $p ${c_dim}·${c_off} ${c_bold}$m_left${c_off}${c_dim} left of $REPLY${c_off}"
   else
-    PANEL_BODY+=("$(ui_label Left)${c_bold}$(ai_money "$cur" "$left")${c_off} ${c_dim}· prepaid balance${c_off}")
+    panel_row Left "${c_bold}$m_left${c_off} ${c_dim}· prepaid balance${c_off}"
   fi
   if [[ $day == - && $week == - && $month == - ]]; then
-    PANEL_BODY+=("$(ui_label Usage)${c_dim}not reported by this API${c_off}")
+    panel_row Usage "${c_dim}not reported by this API${c_off}"
   else
-    PANEL_BODY+=("$(ui_label Usage)$(ai_money "$cur" "$day") ${c_dim}day ·${c_off} $(ai_money "$cur" "$week") ${c_dim}wk ·${c_off} $(ai_money "$cur" "$month") ${c_dim}mo${c_off}")
+    ai_money_r "$cur" "$day"; m=$REPLY
+    ai_money_r "$cur" "$week"; m+=" ${c_dim}day ·${c_off} $REPLY"
+    ai_money_r "$cur" "$month"; m+=" ${c_dim}wk ·${c_off} $REPLY"
+    panel_row Usage "$m ${c_dim}mo${c_off}"
   fi
   # numbers that aren't fresh say so in the last row ("Status 12m ago · retry 4m"),
   # which keeps every row inside the panel width
-  if [[ -n $note ]]; then PANEL_BODY+=("$(ui_label Status)${note/#${c_dim}· /${c_dim}}")
-  else PANEL_BODY+=("$(ui_label "$label")${c_dim}${detail}${c_off}"); fi
-  [[ -n $PANEL_SUM ]] || PANEL_SUM="$(ai_money "$cur" "$left") left"
+  if [[ -n $note ]]; then panel_row Status "${note/#${c_dim}· /${c_dim}}"
+  else panel_row "$label" "${c_dim}${detail}${c_off}"; fi
+  [[ -n $PANEL_SUM ]] || PANEL_SUM="$m_left left"
 }

@@ -39,18 +39,19 @@ dash_render() { # live cols -> OUT
   panel_compose "$live" "$cols"
 }
 
-dash_footer() { # interval -> the live footer, shortened to fit
+dash_footer_r() { # interval -> REPLY: the live footer, shortened to fit
   local n=${#G3_SECTIONS[@]}
   local long="g3rm0n v$G3_VERSION · every ${1}s · 1-$n or click a title to fold · -/+ all · r refresh · q quit"
   local short="1-$n/click fold · -/+ all · q quit"
-  if (( ${#long} <= COLS_NOW )); then printf '%s' "${c_dim}${long}${c_off}"
-  else printf '%s' "${c_dim}${short}${c_off}"; fi
+  if (( ${#long} <= COLS_NOW )); then REPLY="${c_dim}${long}${c_off}"
+  else REPLY="${c_dim}${short}${c_off}"; fi
 }
+dash_footer() { dash_footer_r "$@"; printf '%s' "$REPLY"; }
 
 dash_draw() { # interval -> paints one frame on the alternate screen
   local rows frame
   rows=$UI_ROWS
-  OUT+=("$(dash_footer "$1")")
+  dash_footer_r "$1"; OUT+=("$REPLY")
   # never print more lines than fit, or each frame scrolls the screen
   (( ${#OUT[@]} > rows - 1 )) && OUT=("${OUT[@]:0:rows-1}")
   printf -v frame '%s\e[K\n' "${OUT[@]}"

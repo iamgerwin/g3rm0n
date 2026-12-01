@@ -143,6 +143,14 @@ check "plan: plan alone"                          is "$(ai_claude_plan pro '')" 
 check "plan: tier alone, as before"               is "$(ai_claude_plan '' default_claude_max_20x)" "max 20x"
 check "plan: neither"                             is "$(ai_claude_plan '' '')" ""
 
+# ---- drawing a panel starts no subshell (they are slow on Windows) -------------------------------
+ai_refresh_now; export OPENROUTER_API_KEY=test; ai_refresh openrouter
+ai_panel claude; ai_panel openrouter   # the first drawing reads what the refresh changed
+out="claude: $(count_subshells ai_panel claude) · openrouter: $(count_subshells ai_panel openrouter)"
+check "panels: a tokens panel is drawn without subshells"  contains "$out" "claude: 0"
+check "panels: a credits panel is drawn without subshells" contains "$out" "openrouter: 0"
+unset OPENROUTER_API_KEY
+
 # ---- credit panels say it in their last row ----------------------------------------------------
 export OPENROUTER_API_KEY=test
 ai_refresh openrouter; printf '000 %d 0\n' $(( EPOCHSECONDS + 60 )) >"$AI_DIR/openrouter.status"
