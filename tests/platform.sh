@@ -2,9 +2,10 @@
 # Platform tests: every backend in lib/platform/ against the same contract.
 #   1. contract: each backend defines every function in SYS_CONTRACT, and g3rm0n
 #      refuses to start with an incomplete one
-#   2. macOS backend on recorded macOS output (tests/mock/darwin), on any machine
+#   2. macOS and Windows backends on recorded output (tests/mock/darwin and
+#      tests/mock/windows), on any machine
 #   3. the native backend of the machine running the tests, with the same checks on
-#      Linux and macOS, so every implementation is held to the same features
+#      Linux, macOS and Windows, so every implementation is held to the same features
 # No network, no real credentials, nothing outside a temp directory is touched.
 set -uo pipefail
 
@@ -27,7 +28,7 @@ matches()  { grep -qE -- "$2" <<<"$1"; }
 export HOME=$tmp/home XDG_CONFIG_HOME=$tmp/config XDG_CACHE_HOME=$tmp/cache XDG_STATE_HOME=$tmp/state
 export NO_COLOR=1 COLUMNS=100
 mkdir -p "$HOME"
-case $(uname -s) in Darwin) native=darwin ;; *) native=linux ;; esac
+case $(uname -s) in Darwin) native=darwin ;; MINGW*|MSYS*) native=windows ;; *) native=linux ;; esac
 
 echo "g3rm0n platform tests (native: $native)"
 
@@ -121,20 +122,57 @@ mkdir -p "$k/home/.claude"; printf '%s' '{"claudeAiOauth":{"accessToken":"test",
 out=$(kc "$root/g3rm0n" setup --show 2>&1)
 check "darwin keychain: a login file still comes first" contains "$out" "found · ~/.claude/.credentials.json"
 
-# ---- 2c. parity: both backends, the same layout and the same features -----------------
-for b in darwin native; do
-  if [[ $b == darwin ]]; then
-    out=$(PATH="$root/tests/mock/darwin:$PATH" G3_PLATFORM=darwin COLUMNS=100 "$root/g3rm0n" --once --no-ai 2>&1)
-  else
-    out=$(COLUMNS=100 "$root/g3rm0n" --once --no-ai 2>&1); b=$native
-  fi
+# ---- 2w. the Windows backend on recorded snapshots -------------------------------------
+win() { PATH="$root/tests/mock/windows:$PATH" G3_PLATFORM=windows "$@"; }
+out=$(win "$root/g3rm0n" --once --no-ai 2>&1)
+check "windows: OS name"                  contains "$out" "Windows 11 Pro"
+check "windows: CPU usage"                matches  "$out" "Usage .* 23%"
+check "windows: activity of each core"    matches  "$out" "^Cores +▁▄▁▇▁▃▁▂▁▁▅▁▁▃▁▂"
+check "windows: load and threads"         contains "$out" "1.42 · 1.10 · 0.95 · 16 threads"
+check "windows: CPU model"                contains "$out" "13th Gen Intel Core i7-1360P"
+check "windows: memory"                   matches  "$out" "Used .* 50% 8.0G/15.7G"
+check "windows: page file as swap"        matches  "$out" "Swap .* 50% 1.0G/2.0G"
+check "windows: standby cache"            contains "$out" "4.0G buffers & page cache"
+check "windows: system drive"             matches  "$out" "^C: .* 37% 176.1G/476.0G ntfs"
+check "windows: profile on another drive" matches  "$out" "^D: .* 12% 111.7G/931.5G ntfs"
+check "windows: disk rate between two snapshots" matches "$out" "read 3\.[789]M/s · write 1\.[45]M/s"
+check "windows: battery"                  contains "$out" "81% · discharging"
+check "windows: GPU"                      matches  "$out" "GPU .* 18%"
+check "windows: CPU thermal zone"         contains "$out" "Temp   54°C CPU"
+check "windows: uptime"                   contains "$out" "Uptime 2d 4h"
+check "windows: tasks"                    contains "$out" "214 total · 3 running"
+check "windows: busiest process"          matches  "$out" "1 +firefox"
+check "windows: names with spaces"        contains "$out" "Google Chrome He"
+check "windows: network rate between two snapshots" matches "$out" "Down .* 2\.[678]M/s"
+check "windows: link"                     contains "$out" "Wi-Fi · 192.168.1.24"
+check "windows: VPN"                      contains "$out" "VPN    Tailscale · 100.101.1.7"
+out=$(win "$root/g3rm0n" --once --no-ai --fold all 2>&1)
+check "windows: folded summaries"         contains "$out" "▸ ▤ Disk · C: 37%"
+check "windows: the helper is stopped and cleaned up" bash -c "! ls '$XDG_CACHE_HOME'/g3rm0n/run.* 2>/dev/null"
+out=$(win env G3_MOCK_SENSORS=none "$root/g3rm0n" --once --no-ai 2>&1)
+check "windows: no thermal zones (desktop, VM)" contains "$out" "no sensors exposed"
+out=$(win "$root/g3rm0n" sensors 2>&1)
+check "windows sensors: a zone named for the CPU is CPU" bash -c "grep -qE '^  CPU +54.3°C  CPUZ' <<<\"\$1\"" _ "$out"
+check "windows sensors: a hotter zone isn't CPU"    bash -c "grep -qE '^  other +58.9°C  GFXZ' <<<\"\$1\"" _ "$out"
+check "windows sensors: says what Temp shows"       contains "$out" "Temp shows 54°C (CPU"
+check "windows sensors: reports what Windows returned" contains "$out" "Windows thermal zones: 4 reported, 3 readable"
+out=$(win env G3_MOCK_SENSORS=none "$root/g3rm0n" sensors 2>&1)
+check "windows sensors: explains an empty list"     bash -c "grep -q 'none readable' <<<\"\$1\" && grep -q 'Windows thermal zones: 0 reported' <<<\"\$1\"" _ "$out"
+
+# ---- 2c. parity: every backend, the same layout and the same features -----------------
+for src in darwin windows native; do
+  b=$src; [[ $src == native ]] && b=$native
+  run() { # g3rm0n arguments... -> its output for this backend
+    case $src in
+      darwin)  PATH="$root/tests/mock/darwin:$PATH" G3_PLATFORM=darwin COLUMNS=100 "$root/g3rm0n" "$@" 2>&1 ;;
+      windows) win env COLUMNS=100 "$root/g3rm0n" "$@" 2>&1 ;;
+      *)       COLUMNS=100 "$root/g3rm0n" "$@" 2>&1 ;;
+    esac
+  }
+  out=$(run --once --no-ai)
   check "parity ($b): two columns at 100 columns" bash -c "grep -q '◉ CPU.*◫ Memory' <<<\"\$1\"" _ "$out"
   check "parity ($b): all six system panels"      bash -c "for p in '◉ CPU' '◫ Memory' '▤ Disk' '◪ Power' '≡ Processes' '⇅ Network'; do grep -qF \"\$p\" <<<\"\$1\" || exit 1; done" _ "$out"
-  if [[ $b == darwin ]]; then
-    out=$(PATH="$root/tests/mock/darwin:$PATH" G3_PLATFORM=darwin "$root/g3rm0n" --once --no-ai --fold all 2>&1)
-  else
-    out=$("$root/g3rm0n" --once --no-ai --fold all 2>&1)
-  fi
+  out=$(run --once --no-ai --fold all)
   check "parity ($b): every folded title has a summary" bash -c "(( \$(grep -oE '▸ [^ ]+ [A-Za-z]+ · ' <<<\"\$1\" | wc -l) == 6 ))" _ "$out"
   label=$(grep -oE '▸ ▤ Disk · [^ ]+' <<<"$out"); label=${label##* }
   check "parity ($b): the Disk summary names a volume it shows" test -n "$label"
@@ -157,12 +195,12 @@ fi
 
 # ---- 3. the native backend, same checks everywhere -----------------------------------
 out=$("$root/g3rm0n" --once --no-ai 2>&1)
-check "$native: header names the OS"     matches  "$out" "^g3rm0n .*· (macOS|[A-Za-z])"
+check "$native: header names the OS"     matches  "$out" "^g3rm0n .*· (macOS|Windows|[A-Za-z])"
 check "$native: CPU usage is a percent"  matches  "$out" "^Usage .* +([0-9]|[1-9][0-9]|100)%"
 check "$native: cores row"               matches  "$out" "^Cores +[^ ]"
 check "$native: load average"            matches  "$out" "^Load +[0-9.]+ · [0-9.]+ · [0-9.]+ · [0-9]+ threads"
 check "$native: memory total"            matches  "$out" "Used +.*%.*/[1-9][0-9.]*[MGT]"
-check "$native: root volume"             matches  "$out" "^/ +.*%"
+check "$native: root volume"             matches  "$out" "^(/|[A-Z]:) +.*%"
 check "$native: disk throughput row"     matches  "$out" "^I/O +read .*/s · write .*/s"
 check "$native: battery row"             matches  "$out" "Batt +"
 check "$native: temperature row"         matches  "$out" "Temp +([0-9]+°C (CPU|hottest sensor)|no sensors exposed)"

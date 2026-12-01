@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# The helper of lib/platform/windows.sh, played back: see _README.
+cat >/dev/null   # the helper's script arrives on standard input
+
+if [[ ${G3_WIN_MODE:-} == sensors ]]; then
+  if [[ ${G3_MOCK_SENSORS:-} == none ]]; then
+    printf 'temp\tnote\t-\tWindows thermal zones: 0 reported, 0 readable\n'
+  else
+    printf 'temp\tcpu\t54.3\tCPUZ\ntemp\tother\t41.5\tTHRM\ntemp\tother\t58.9\tGFXZ\n'
+    printf 'temp\tnote\t-\tWindows thermal zones: 4 reported, 3 readable\n'
+  fi
+  exit 0
+fi
+[[ ${G3_WIN_MODE:-} == loop && -n ${G3_WIN_OUT:-} && -n ${G3_WIN_ON:-} ]] || exit 2
+
+snapshot() { # seq helper-clock-ms rx tx read written
+  {
+    printf 'seq\t%s\t%s\n' "$1" "$2"
+    printf 'static\tWindows 11 Pro\t13th Gen Intel Core i7-1360P\t16\t10.0.26100\t%s\n' $(( EPOCHSECONDS - 187200 ))
+    printf 'cpu\t23\t12 55 3 90 0 41 8 17 2 0 64 5 9 30 1 22\n'
+    printf 'load\t1.42\t1.10\t0.95\t3/214\n'
+    printf 'mem\t16946106368\t8304721920\t4402341478\n'
+    printf 'net\t%s\t%s\n' "$3" "$4"
+    printf 'dio\t%s\t%s\n' "$5" "$6"
+    printf 'top\t41.2\t612000\tfirefox\n'
+    printf 'top\t12.5\t845000\tGoogle Chrome Helper\n'
+    printf 'top\t6.0\t230400\tWindowsTerminal\n'
+    printf 'top\t2.1\t98000\tpowershell\n'
+    printf 'top\t0.4\t51000\texplorer\n'
+    printf 'swap\t2147483648\t1073741824\n'
+    printf 'disk\tC:\tntfs\t511101108224\t189107410012\t37\n'
+    printf 'disk\tD:\tntfs\t1000202039296\t120024244715\t12\n'
+    printf 'bat\t81\tdischarging\t0\n'
+    printf 'gpu\t18\n'
+    printf 'link\tWi-Fi\t192.168.1.24\n'
+    printf 'vpn\tTailscale\t100.101.1.7\n'
+    if [[ ${G3_MOCK_SENSORS:-} == none ]]; then
+      printf 'temp\tnote\t-\tWindows thermal zones: 0 reported, 0 readable\n'
+    else
+      printf 'temp\tcpu\t54.3\tCPUZ\ntemp\tother\t41.5\tTHRM\ntemp\tother\t58.9\tGFXZ\n'
+      printf 'temp\tnote\t-\tWindows thermal zones: 4 reported, 3 readable\n'
+    fi
+    printf 'end\t%s\n' "$1"
+  } >"$G3_WIN_OUT.tmp"
+  mv -f "$G3_WIN_OUT.tmp" "$G3_WIN_OUT"
+}
+
+snapshot 1 400 9000000000 2000000000 70000000000 30000000000
+sleep 0.4
+snapshot 2 1400 9002883584 2000307200 70004037018 30001520435
+while [[ -e $G3_WIN_ON ]]; do sleep 0.2; done

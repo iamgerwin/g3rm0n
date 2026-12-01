@@ -26,6 +26,7 @@ g3rm0n ──► lib/core.sh ──► lib/ui.sh ──► lib/panel.sh ──�
 | `lib/header.sh` | Header components | `HDR_FN` (id → component), `hdr_render` (order, separators, dropping what doesn't fit) |
 | `lib/platform/linux.sh` | Linux backend | The platform contract, from `/proc`, `/sys`, `df`, `ps`, `ip` |
 | `lib/platform/darwin.sh` | macOS backend | The platform contract, from `sysctl`, `vm_stat`, `iostat`, `netstat`, `ioreg`, `pmset`, `df`, `ps`, `route` |
+| `lib/platform/windows.sh` | Windows backend | The platform contract, from one Windows PowerShell helper (WMI and .NET) that writes a snapshot every second |
 | `lib/system.sh` | System model and renderers | Rates from the backend's counters, the health score, the six system panel renderers, `SYS_CONTRACT` |
 | `lib/ai.sh` | AI model and renderers | Provider fetchers, cache and background refresh, the AI panel renderer |
 | `lib/dashboard.sh` | Controller | Panel registration, the live loop, event → action dispatch (`dash_do`), terminal restore |
@@ -118,11 +119,45 @@ Rules for backends:
 - Never block a frame. Anything that needs a time window runs in the background
   between frames, like the macOS CPU measurement.
 - Shared code stays portable: no GNU-only or BSD-only flags outside `lib/platform/`.
-  `tests/platform.sh` runs the macOS backend against recorded macOS output
-  (`tests/mock/darwin/`) on every machine, and CI runs every suite natively on Linux
-  and macOS.
-- A new OS (Windows is next) is one new file plus a case in `g3rm0n`'s platform
-  switch and `install.sh`'s `platform`.
+  `tests/platform.sh` runs the macOS and Windows backends against recorded output
+  (`tests/mock/darwin/`, `tests/mock/windows/`) on every machine, and CI runs the
+  suites natively on Linux, macOS and Windows.
+- A new OS is one new file plus a case in `g3rm0n`'s platform switch and
+  `install.sh`'s `platform`.
+
+### Windows
+
+g3rm0n is a bash program, and Windows has no bash of its own. The Windows port keeps
+the one codebase: it runs in the bash 5 of Git for Windows and reads the machine
+through Windows PowerShell 5.1, which every Windows 10 and 11 has. Nothing is bundled
+and no Linux interface is imitated: every number is Windows' own.
+
+Starting PowerShell takes about a second, so `lib/platform/windows.sh` starts one
+helper for the life of the dashboard. It writes a snapshot once a second (atomically),
+and each `plat_` function reads the last finished snapshot; nothing in a frame waits
+for PowerShell, except the very first frame. The helper's script travels on standard
+input, so no script file is written and no execution policy is touched. It stops when
+g3rm0n removes its `run.<pid>.on` file, when g3rm0n kills it, and by itself when the
+g3rm0n process is gone.
+
+| Reading | Source |
+|---------|--------|
+| CPU, per core | `Win32_PerfRawData_PerfOS_Processor` (idle time between two snapshots) |
+| Load | `Win32_PerfRawData_PerfOS_System` processor queue plus busy threads, damped over 1, 5 and 15 minutes |
+| Memory, cache, swap | `Win32_PerfRawData_PerfOS_Memory`, `Win32_PageFileUsage` |
+| Network bytes, link, VPN | .NET `NetworkInterface`; the default route's address comes from connecting a UDP socket, which sends nothing |
+| Disk bytes, drives | `Win32_PerfRawData_PerfDisk_PhysicalDisk`, .NET `DriveInfo` |
+| Processes | .NET `Process` (CPU time between two snapshots) |
+| Battery, GPU, temperature | .NET `PowerStatus`, `…GPUPerformanceCounters_GPUEngine`, `…Counters_ThermalZoneInformation` |
+
+WMI class names and .NET APIs are used on purpose: unlike performance counter names,
+they are the same in every display language. Snapshots and frames have different
+clocks, so the backend turns each cumulative counter into one that advances at the
+last measured rate (`win_virtual`); the shared code then computes the true rate.
+
+`plat_` rows of the table above, for Windows: all of them read the snapshot, except
+`plat_sensors` (one PowerShell call, for `g3rm0n sensors`), `plat_mtime` (`stat -c %Y`)
+and the keychain functions (always false: logins are files on Windows).
 
 ## Installation
 

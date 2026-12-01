@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# g3rm0n — a live terminal dashboard for your machine (Linux, macOS) and your AI usage
+# g3rm0n — a live terminal dashboard for your machine (Linux, macOS, Windows) and your AI usage
 
 # g3rm0n needs bash 5. Started from sh/dash/zsh/ksh, or by macOS's own bash 3.2? Find a
 # bash 5 (the one on PATH, then where Homebrew and distributions put it) and hand over
@@ -28,7 +28,8 @@ set -o pipefail
 case ${G3_PLATFORM:-$(uname -s)} in
   Linux|linux)   G3_PLATFORM=linux ;;
   Darwin|darwin) G3_PLATFORM=darwin ;;
-  *) echo "g3rm0n runs on Linux and macOS (this system is $(uname -s))" >&2; exit 1 ;;
+  MINGW*|MSYS*|windows) G3_PLATFORM=windows ;;   # the bash of Git for Windows
+  *) echo "g3rm0n runs on Linux, macOS and Windows (this system is $(uname -s))" >&2; exit 1 ;;
 esac
 # Locale: panel widths count characters, so the character set must be UTF-8 (macOS
 # has no C.UTF-8). Numbers must use "." in every locale: bash's EPOCHREALTIME, printf

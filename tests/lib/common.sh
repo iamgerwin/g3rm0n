@@ -5,6 +5,10 @@
 # file_mode <path> -> permission bits, e.g. 600
 file_mode() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }
 
+# has_file_modes -> true where files have Unix permission bits. On Windows they don't:
+# a folder is private through its place in the user's profile, not through a mode.
+has_file_modes() { case $(uname -s) in MINGW*|MSYS*) return 1 ;; esac; return 0; }
+
 # with_timeout <seconds> <cmd...> -> runs cmd, killing it after the limit when a
 # timeout tool exists (GNU timeout / Homebrew gtimeout); otherwise just runs it
 with_timeout() {

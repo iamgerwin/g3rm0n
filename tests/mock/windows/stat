@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# GNU "stat -c %Y file" (what Git for Windows has), also on top of BSD stat
+if [[ $1 == -c && $2 == %Y ]]; then /usr/bin/stat -c %Y "$3" 2>/dev/null || exec /usr/bin/stat -f %m "$3"; exit; fi
+exec /usr/bin/stat "$@"
