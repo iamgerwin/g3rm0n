@@ -132,6 +132,14 @@ ai_refresh_now() { printf '200 1 0\n' >"$st"; ai_refresh claude; }
 ai_refresh_now; ai_panel claude; out=$(printf '%s\n' "${PANEL_BODY[@]}")
 check "fresh: plan shown, no age"                 bash -c "grep -q 'pro plan' <<<\"\$1\" && ! grep -q ' ago' <<<\"\$1\"" _ "$out"
 
+# ---- the Claude plan label comes from subscriptionType, not the rate-limit tier ----------------
+check "plan: tier refining the plan is shown"     is "$(ai_claude_plan max default_claude_max_5x)" "max 5x"
+check "plan: unrelated tier code name is hidden"  is "$(ai_claude_plan team default_raven)" "team"
+check "plan: a tier from another plan is hidden"  is "$(ai_claude_plan team default_claude_max_5x)" "team"
+check "plan: plan alone"                          is "$(ai_claude_plan pro '')" "pro"
+check "plan: tier alone, as before"               is "$(ai_claude_plan '' default_claude_max_20x)" "max 20x"
+check "plan: neither"                             is "$(ai_claude_plan '' '')" ""
+
 # ---- credit panels say it in their last row ----------------------------------------------------
 export OPENROUTER_API_KEY=test
 ai_refresh openrouter; printf '000 %d 0\n' $(( EPOCHSECONDS + 60 )) >"$AI_DIR/openrouter.status"

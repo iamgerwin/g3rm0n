@@ -117,6 +117,17 @@ AI_JQ_EPOCH='def epoch: if type != "string" then 0 else
 
 # ---- subscription providers --------------------------------------------------
 
+ai_claude_plan() { # subscriptionType rateLimitTier -> plan label
+  # subscriptionType is the plan (pro, max, team, ...). rateLimitTier is an internal
+  # rate-limit bucket that can hold code names unrelated to the plan, so it is shown
+  # only when it refines the plan ("max" + "default_claude_max_5x" -> "max 5x")
+  local sub=$1 tier=$2
+  tier=${tier#default_}; tier=${tier#claude_}; tier=${tier//_/ }
+  if [[ -z $sub ]]; then printf '%s' "$tier"
+  elif [[ $tier == "$sub "* ]]; then printf '%s' "$tier"
+  else printf '%s' "$sub"; fi
+}
+
 ai_fetch_claude() {
   local tok plan p1 r1 p2 r2
   tok=$(ai_secret claude '.claudeAiOauth.accessToken')
@@ -124,8 +135,8 @@ ai_fetch_claude() {
   ai_get https://api.anthropic.com/api/oauth/usage \
     "Authorization: Bearer $tok"$'\n'"anthropic-beta: oauth-2025-04-20"
   [[ $AI_CODE == 200 ]] || return
-  plan=$(ai_secret claude '.claudeAiOauth.rateLimitTier // .claudeAiOauth.subscriptionType')
-  plan=${plan#default_}; plan=${plan#claude_}; plan=${plan//_/ }
+  plan=$(ai_claude_plan "$(ai_secret claude '.claudeAiOauth.subscriptionType')" \
+    "$(ai_secret claude '.claudeAiOauth.rateLimitTier')")
   IFS=$'\t' read -r p1 r1 p2 r2 < <(jq -r "$AI_JQ_EPOCH"' [(.five_hour.utilization // 0), (.five_hour.resets_at | epoch),
       (.seven_day.utilization // 0), (.seven_day.resets_at | epoch)] | @tsv' <<<"$AI_BODY" 2>/dev/null)
   [[ -n $p1 ]] || { AI_CODE=bad; return; }
