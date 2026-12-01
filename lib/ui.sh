@@ -15,9 +15,11 @@ ui_len() { # visible width (ANSI color codes stripped)
   printf '%d' "${#s}"
 }
 
+# The helpers below measure and color in-process. They run for every row of every
+# frame, and a subshell costs tens of milliseconds on Windows (about one on Linux).
 ui_pad() { # text width -> text right-padded to width
-  local n; n=$(ui_len "$1")
-  if (( n >= $2 )); then printf '%s' "$1"; else printf '%s%*s' "$1" $(( $2 - n )) ''; fi
+  local s=${1//$'\e'\[*([0-9;])m/}
+  if (( ${#s} >= $2 )); then printf '%s' "$1"; else printf '%s%*s' "$1" $(( $2 - ${#s} )) ''; fi
 }
 
 ui_label() { ui_pad "$1" 7; }   # left column of every panel row
@@ -71,12 +73,13 @@ ui_tone() { # pct -> color for that load level
 }
 
 ui_bar() { # pct [width]
-  local p=${1%.*} w=${2:-16} on
+  local p=${1%.*} w=${2:-16} on tone=$c_red
   [[ $p =~ ^-?[0-9]+$ ]] || p=0
   (( p < 0 )) && p=0; (( p > 100 )) && p=100
   on=$(( (p * w + 50) / 100 ))
   (( p > 0 && on == 0 )) && on=1
-  printf '%s%s%s%s%s' "$(ui_tone "$p")" "${G3_FILL:0:on}" "$c_dim" "${G3_TRACK:0:w-on}" "$c_off"
+  (( p < 85 )) && tone=$c_yellow; (( p < 60 )) && tone=$c_green   # the levels of ui_tone
+  printf '%s%s%s%s%s' "$tone" "${G3_FILL:0:on}" "$c_dim" "${G3_TRACK:0:w-on}" "$c_off"
 }
 
 ui_pct() { printf '%4s%%' "${1%.*}"; }
@@ -93,7 +96,7 @@ ui_spark() { # values... -> sparkline scaled to the largest value
 # terminal is wide enough; groups never mix. Lines are appended to the global OUT
 # array, and each title's position is appended to UI_HITS (for mouse clicks).
 ui_grid() {
-  local cols=$1 two=0 i=0 n r h a1 a2 g
+  local cols=$1 two=0 i=0 n r h a1 a2 g left bare pad
   shift
   local -a items=("$@")
   n=${#items[@]}
@@ -114,7 +117,10 @@ ui_grid() {
       local -n _right=$a2
       (( ${#_right[@]} > h )) && h=${#_right[@]}
       for (( r = 0; r < h; r++ )); do
-        OUT+=("$(ui_pad "${_left[r]:-}" $(( G3_W + G3_GAP )))${_right[r]:-}")
+        left=${_left[r]:-}; bare=${left//$'\e'\[*([0-9;])m/}
+        pad=$(( G3_W + G3_GAP - ${#bare} )); (( pad < 0 )) && pad=0
+        printf -v left '%s%*s' "$left" "$pad" ''
+        OUT+=("$left${_right[r]:-}")
       done
     else
       OUT+=("${_left[@]}")
