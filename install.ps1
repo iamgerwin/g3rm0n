@@ -2,7 +2,7 @@
 #
 #   irm https://raw.githubusercontent.com/iamgerwin/g3rm0n/main/install.ps1 | iex
 #   .\install.cmd                    from an unpacked release or a clone
-#   .\install.cmd -Version 0.1.8     install a specific release
+#   .\install.cmd -Version 0.2.0     install a specific release
 #   .\install.cmd -From DIR          install from an unpacked release or checkout, offline
 #   .\install.cmd -Uninstall         remove g3rm0n (your config is kept)
 #
@@ -38,7 +38,7 @@ Install g3rm0n for the current user, on Windows 10 or 11 (no administrator right
 
   irm https://raw.githubusercontent.com/iamgerwin/g3rm0n/main/install.ps1 | iex
   .\install.cmd                    from an unpacked release or a clone
-  .\install.cmd -Version 0.1.8     install a specific release
+  .\install.cmd -Version 0.2.0     install a specific release
   .\install.cmd -From DIR          install from an unpacked release or checkout, offline
   .\install.cmd -Uninstall         remove g3rm0n (your config is kept)
 
