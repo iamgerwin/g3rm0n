@@ -75,8 +75,9 @@ update() { # rewrite the sample blocks in README.md
   local mode block
   for mode in full folded; do
     block=$(draw "$mode")
-    awk -v mode="$mode" -v block="$block" '
-      $0 == "<!-- sample:" mode " -->" { print; print "```"; print block; print "```"; skip = 1; next }
+    # the block goes through the environment: BSD awk (macOS) rejects a newline in -v
+    G3_BLOCK=$block awk -v mode="$mode" '
+      $0 == "<!-- sample:" mode " -->" { print; print "```"; print ENVIRON["G3_BLOCK"]; print "```"; skip = 1; next }
       skip && $0 == "<!-- /sample -->" { skip = 0 }
       !skip { print }' "$root/README.md" >"$root/README.md.tmp"
     mv "$root/README.md.tmp" "$root/README.md"
