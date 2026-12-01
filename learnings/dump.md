@@ -27,8 +27,9 @@ Format of an entry:
 - **Lesson:** code that runs every frame returns its result in a variable (`REPLY`,
   `printf -v`), never through `$(...)`. Measure a frame on the slowest platform
   before calling a backend done.
-- **Enforced by:** CI's "Cost of a frame on this runner" step on Windows (informational),
-  and review.
+- **Enforced by:** `tests/platform.sh` and `tests/ai.sh`, which count the subshells a
+  frame starts (`count_subshells`), and CI's "Cost of a frame on this runner" step on
+  Windows (informational).
 
 ## 2026-12-01 · windows · One-shot mode never finished with a long-lived helper
 - **What happened:** `g3rm0n --once` hung with the Windows backend.

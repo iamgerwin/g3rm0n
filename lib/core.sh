@@ -38,26 +38,33 @@ g3_colors() {
 }
 
 have() { command -v "$1" >/dev/null 2>&1; }
+
+# Formatters come in pairs. `name_r` leaves its result in REPLY and starts no
+# subshell: use it in anything that runs every frame (a subshell costs about a
+# millisecond on Linux and macOS, tens of milliseconds on Windows). `name` prints
+# the same result, for everything else.
 die()  { printf '%sg3rm0n: %s%s\n' "$c_red" "$*" "$c_off" >&2; exit 1; }
 
 # 1536 -> 1.5K, 3221225472 -> 3.0G
-g3_bytes() {
+g3_bytes_r() {
   local n=${1:-0} units=BKMGTP i=0 tenths
   (( n < 0 )) && n=0
   while (( n >= 1024 * 1024 && i < 4 )); do n=$(( n / 1024 )); i=$(( i + 1 )); done
-  if (( n < 1024 )) && (( i == 0 )); then printf '%dB' "$n"; return; fi
+  if (( n < 1024 )) && (( i == 0 )); then printf -v REPLY '%dB' "$n"; return; fi
   tenths=$(( n * 10 / 1024 ))
-  printf '%d.%d%s' $(( tenths / 10 )) $(( tenths % 10 )) "${units:i+1:1}"
+  printf -v REPLY '%d.%d%s' $(( tenths / 10 )) $(( tenths % 10 )) "${units:i+1:1}"
 }
+g3_bytes() { g3_bytes_r "$@"; printf '%s' "$REPLY"; }
 
 # seconds -> "3d 4h" / "2h 05m" / "7m"
-g3_duration() {
+g3_duration_r() {
   local s=${1:-0}
   (( s < 0 )) && s=0
-  if   (( s >= 86400 )); then printf '%dd %dh' $(( s / 86400 )) $(( s % 86400 / 3600 ))
-  elif (( s >= 3600 ));  then printf '%dh %02dm' $(( s / 3600 )) $(( s % 3600 / 60 ))
-  else printf '%dm' $(( s / 60 )); fi
+  if   (( s >= 86400 )); then printf -v REPLY '%dd %dh' $(( s / 86400 )) $(( s % 86400 / 3600 ))
+  elif (( s >= 3600 ));  then printf -v REPLY '%dh %02dm' $(( s / 3600 )) $(( s % 3600 / 60 ))
+  else printf -v REPLY '%dm' $(( s / 60 )); fi
 }
+g3_duration() { g3_duration_r "$@"; printf '%s' "$REPLY"; }
 
 g3_tilde() { # "$HOME/x" -> "~/x" (display only)
   # shellcheck disable=SC2088  # a literal "~" is the point
@@ -89,14 +96,15 @@ g3_export_hint() { # VAR -> how to export it in the user's shell
 }
 
 # seconds -> "<1m" / "12m" / "3h" / "2d": short ages that fit beside other text
-g3_ago() {
+g3_ago_r() {
   local s=${1:-0}
   (( s < 0 )) && s=0
-  if   (( s < 60 ));    then printf '<1m'
-  elif (( s < 3600 ));  then printf '%dm' $(( s / 60 ))
-  elif (( s < 86400 )); then printf '%dh' $(( s / 3600 ))
-  else printf '%dd' $(( s / 86400 )); fi
+  if   (( s < 60 ));    then REPLY='<1m'
+  elif (( s < 3600 ));  then printf -v REPLY '%dm' $(( s / 60 ))
+  elif (( s < 86400 )); then printf -v REPLY '%dh' $(( s / 3600 ))
+  else printf -v REPLY '%dd' $(( s / 86400 )); fi
 }
+g3_ago() { g3_ago_r "$@"; printf '%s' "$REPLY"; }
 
 g3_expand() { # "~/x" -> "$HOME/x"
   # shellcheck disable=SC2088  # matching a literal "~/" prefix on purpose

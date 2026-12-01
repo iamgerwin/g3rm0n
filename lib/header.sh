@@ -57,8 +57,11 @@ hdr_render() {
   local cols=$1 spec=${2:-$HDR_DEFAULT} drop t i
   HDR_NOW=${3:-$EPOCHSECONDS}
   local -a ids=()
-  mapfile -t ids < <(hdr_ids "$spec")
-  (( ${#ids[@]} )) || mapfile -t ids < <(hdr_ids "$HDR_DEFAULT")
+  # (the same choice as hdr_ids, made in-process: this runs every frame)
+  for i in ${spec//,/ }; do [[ -n ${HDR_FN[$i]:-} ]] && ids+=("$i"); done
+  if (( ${#ids[@]} == 0 )); then
+    for i in ${HDR_DEFAULT//,/ }; do [[ -n ${HDR_FN[$i]:-} ]] && ids+=("$i"); done
+  fi
   hdr_join "${ids[@]}"
   for drop in "${HDR_DROP[@]}"; do
     t=${HDR_LINE//$'\e'\[*([0-9;])m/}

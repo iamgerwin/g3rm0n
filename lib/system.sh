@@ -131,95 +131,137 @@ declare -gA SYS_ICON=([cpu]="◉" [memory]="◫" [disk]="▤" [power]="◪" [pro
 declare -gA SYS_TITLE=([cpu]="CPU" [memory]="Memory" [disk]="Disk" [power]="Power" [processes]="Processes" [network]="Network")
 
 sys_panel_cpu() {
+  local bar pct
   PANEL_BODY=()
-  PANEL_BODY+=("$(ui_label Usage)$(ui_bar "$S_CPU") $(ui_pct "$S_CPU")")
-  PANEL_BODY+=("$(ui_label Cores)${S_CORES}")
-  PANEL_BODY+=("$(ui_label Load)$S_L1 · $S_L5 · $S_L15 ${c_dim}· $S_THREADS threads${c_off}")
-  PANEL_BODY+=("$(ui_label Model)${c_dim}${S_MODEL:0:38}${c_off}")
-  PANEL_SUM="$(ui_tone "$S_CPU")${S_CPU}%${c_off} · load $S_L1"
+  ui_bar_r "$S_CPU"; bar=$REPLY
+  ui_pct_r "$S_CPU"; pct=$REPLY
+  panel_row Usage "$bar $pct"
+  panel_row Cores "${S_CORES}"
+  panel_row Load "$S_L1 · $S_L5 · $S_L15 ${c_dim}· $S_THREADS threads${c_off}"
+  panel_row Model "${c_dim}${S_MODEL:0:38}${c_off}"
+  ui_tone_r "$S_CPU"
+  PANEL_SUM="${REPLY}${S_CPU}%${c_off} · load $S_L1"
 }
 
 sys_panel_memory() {
+  local bar pct used total
   PANEL_BODY=()
-  PANEL_BODY+=("$(ui_label Used)$(ui_bar "$S_MEM_P") $(ui_pct "$S_MEM_P") ${c_dim}$(g3_bytes "$S_MEM_U")/$(g3_bytes "$S_MEM_T")${c_off}")
+  ui_bar_r "$S_MEM_P"; bar=$REPLY
+  ui_pct_r "$S_MEM_P"; pct=$REPLY
+  g3_bytes_r "$S_MEM_U"; used=$REPLY
+  g3_bytes_r "$S_MEM_T"; total=$REPLY
+  panel_row Used "$bar $pct ${c_dim}$used/$total${c_off}"
+  ui_tone_r "$S_MEM_P"
+  PANEL_SUM="${REPLY}${S_MEM_P}%${c_off} · $used/$total"
   if (( S_SWAP_T > 0 )); then
-    PANEL_BODY+=("$(ui_label Swap)$(ui_bar "$S_SWAP_P") $(ui_pct "$S_SWAP_P") ${c_dim}$(g3_bytes "$S_SWAP_U")/$(g3_bytes "$S_SWAP_T")${c_off}")
+    ui_bar_r "$S_SWAP_P"; bar=$REPLY
+    ui_pct_r "$S_SWAP_P"; pct=$REPLY
+    g3_bytes_r "$S_SWAP_U"; used=$REPLY
+    g3_bytes_r "$S_SWAP_T"; total=$REPLY
+    panel_row Swap "$bar $pct ${c_dim}$used/$total${c_off}"
   else
-    PANEL_BODY+=("$(ui_label Swap)${c_dim}not configured${c_off}")
+    panel_row Swap "${c_dim}not configured${c_off}"
   fi
-  PANEL_BODY+=("$(ui_label Free)$(g3_bytes "$S_MEM_A") ${c_dim}available${c_off}")
-  PANEL_BODY+=("$(ui_label Cache)$(g3_bytes "$S_CACHE") ${c_dim}buffers & page cache${c_off}")
-  PANEL_SUM="$(ui_tone "$S_MEM_P")${S_MEM_P}%${c_off} · $(g3_bytes "$S_MEM_U")/$(g3_bytes "$S_MEM_T")"
+  g3_bytes_r "$S_MEM_A"
+  panel_row Free "$REPLY ${c_dim}available${c_off}"
+  g3_bytes_r "$S_CACHE"
+  panel_row Cache "$REPLY ${c_dim}buffers & page cache${c_off}"
 }
 
 sys_panel_disk() {
   PANEL_BODY=()
-  local mnt fs size used pct label
+  local mnt fs size used pct label bar p rd wr
   declare -A seen=()
   while IFS=$'\t' read -r mnt fs size used pct; do
     [[ -n ${seen[$mnt]:-} ]] && continue
     seen[$mnt]=1
     label=$mnt; [[ $mnt == "$HOME" ]] && label="~"
-    PANEL_BODY+=("$(ui_label "${label:0:6}")$(ui_bar "$pct" 10) $(ui_pct "$pct") ${c_dim}$(g3_bytes "$used")/$(g3_bytes "$size") $fs${c_off}")
+    ui_bar_r "$pct" 10; bar=$REPLY
+    ui_pct_r "$pct"; p=$REPLY
+    g3_bytes_r "$used"; used=$REPLY
+    g3_bytes_r "$size"; size=$REPLY
+    panel_row "${label:0:6}" "$bar $p ${c_dim}$used/$size $fs${c_off}"
   done < <(plat_disks)
-  PANEL_BODY+=("$(ui_label I/O)${c_dim}read${c_off} $(g3_bytes "$S_DR")/s ${c_dim}· write${c_off} $(g3_bytes "$S_DW")/s")
-  PANEL_SUM="${S_ROOT_LABEL:-/} $(ui_tone "${S_ROOT_P:-0}")${S_ROOT_P:-?}%${c_off} · io $(g3_bytes $(( S_DR + S_DW )))/s"
+  g3_bytes_r "$S_DR"; rd=$REPLY
+  g3_bytes_r "$S_DW"; wr=$REPLY
+  panel_row I/O "${c_dim}read${c_off} $rd/s ${c_dim}· write${c_off} $wr/s"
+  ui_tone_r "${S_ROOT_P:-0}"; p=$REPLY
+  g3_bytes_r $(( S_DR + S_DW ))
+  PANEL_SUM="${S_ROOT_LABEL:-/} ${p}${S_ROOT_P:-?}%${c_off} · io $REPLY/s"
 }
 
 sys_panel_power() {
   PANEL_BODY=()
-  local bat=""
+  local bar pct up
   plat_battery
-  [[ -n $BAT_CAP ]] && bat="$(ui_bar "$BAT_CAP" 10) $(ui_pct "$BAT_CAP") ${c_dim}· ${BAT_STATUS}${c_off}"
-  if [[ -n $bat ]]; then PANEL_BODY+=("$(ui_label Batt)$bat")
-  elif [[ $BAT_AC == 1 ]]; then PANEL_BODY+=("$(ui_label Batt)${c_dim}none · on AC power${c_off}")
-  else PANEL_BODY+=("$(ui_label Batt)${c_dim}none${c_off}"); fi
+  if [[ -n $BAT_CAP ]]; then
+    ui_bar_r "$BAT_CAP" 10; bar=$REPLY
+    ui_pct_r "$BAT_CAP"; pct=$REPLY
+    panel_row Batt "$bar $pct ${c_dim}· ${BAT_STATUS}${c_off}"
+  elif [[ $BAT_AC == 1 ]]; then panel_row Batt "${c_dim}none · on AC power${c_off}"
+  else panel_row Batt "${c_dim}none${c_off}"; fi
 
   plat_gpu
   if [[ -n $GPU_UTIL ]]; then
     local extra=""
-    [[ -n $GPU_MEM_T ]] && extra+=" · $(g3_bytes "$GPU_MEM_U")/$(g3_bytes "$GPU_MEM_T")"
+    if [[ -n $GPU_MEM_T ]]; then
+      g3_bytes_r "$GPU_MEM_U"; extra+=" · $REPLY"
+      g3_bytes_r "$GPU_MEM_T"; extra+="/$REPLY"
+    fi
     [[ -n $GPU_TEMP ]] && extra+=" · ${GPU_TEMP}°C"
-    PANEL_BODY+=("$(ui_label GPU)$(ui_bar "$GPU_UTIL" 10) $(ui_pct "$GPU_UTIL")${extra:+ ${c_dim}${extra# }${c_off}}")
+    ui_bar_r "$GPU_UTIL" 10; bar=$REPLY
+    ui_pct_r "$GPU_UTIL"; pct=$REPLY
+    panel_row GPU "$bar $pct${extra:+ ${c_dim}${extra# }${c_off}}"
   fi
 
   if [[ -n $S_TEMP ]]; then
     local tone=$c_green
     (( S_TEMP >= 70 )) && tone=$c_yellow; (( S_TEMP >= 85 )) && tone=$c_red
-    PANEL_BODY+=("$(ui_label Temp)${tone}${S_TEMP}°C${c_off} ${c_dim}${S_TEMP_SRC}${c_off}")
+    panel_row Temp "${tone}${S_TEMP}°C${c_off} ${c_dim}${S_TEMP_SRC}${c_off}"
   else
-    PANEL_BODY+=("$(ui_label Temp)${c_dim}no sensors exposed${c_off}")
+    panel_row Temp "${c_dim}no sensors exposed${c_off}"
   fi
-  PANEL_BODY+=("$(ui_label Uptime)$(g3_duration "$S_UP")")
+  g3_duration_r "$S_UP"; up=$REPLY
+  panel_row Uptime "$up"
   PANEL_SUM=""
   if [[ -n $BAT_CAP ]]; then PANEL_SUM="batt ${BAT_CAP}%"; elif [[ $BAT_AC == 1 ]]; then PANEL_SUM="AC"; fi
   [[ -n $S_TEMP ]] && PANEL_SUM+="${PANEL_SUM:+ · }${S_TEMP}°C"
-  [[ -n $PANEL_SUM ]] || PANEL_SUM="up $(g3_duration "$S_UP")"
+  [[ -n $PANEL_SUM ]] || PANEL_SUM="up $up"
 }
 
 sys_panel_processes() {
   PANEL_BODY=()
-  PANEL_BODY+=("$(ui_label Tasks)${S_TASKS#*/} ${c_dim}total · ${S_TASKS%/*} running${c_off}")
-  local pcpu rss comm rank=0
+  panel_row Tasks "${S_TASKS#*/} ${c_dim}total · ${S_TASKS%/*} running${c_off}"
+  local pcpu rss comm rank=0 name bar cell mem
   PANEL_SUM="${S_TASKS#*/} tasks"
   while read -r pcpu rss comm; do
     comm=${comm##*/}                 # macOS reports full paths
     [[ $comm == ps ]] && continue   # ps always sees itself as busy
     rank=$(( rank + 1 ))
     (( rank == 1 )) && PANEL_SUM+=" · ${comm:0:10} ${pcpu%.*}%"
-    PANEL_BODY+=("${c_dim}$rank${c_off}      $(ui_pad "${comm:0:16}" 17)$(ui_bar "${pcpu%.*}" 5) $(printf '%5s%%' "$pcpu") $(printf '%7s' "$(g3_bytes $(( rss * 1024 )))")")
+    ui_pad_r "${comm:0:16}" 17; name=$REPLY
+    ui_bar_r "${pcpu%.*}" 5; bar=$REPLY
+    g3_bytes_r $(( rss * 1024 ))
+    printf -v cell '%5s%%' "$pcpu"
+    printf -v mem '%7s' "$REPLY"
+    PANEL_BODY+=("${c_dim}$rank${c_off}      $name$bar $cell $mem")
     (( rank >= 3 )) && break
   done < <(plat_top)
 }
 
 sys_panel_network() {
   PANEL_BODY=()
-  PANEL_BODY+=("$(ui_label Down)${c_cyan}$(ui_pad "$(ui_spark "${S_RXH[@]}")" 16)${c_off} $(g3_bytes "$S_RX")/s")
-  PANEL_BODY+=("$(ui_label Up)${c_cyan}$(ui_pad "$(ui_spark "${S_TXH[@]}")" 16)${c_off} $(g3_bytes "$S_TX")/s")
-  PANEL_SUM="↓ $(g3_bytes "$S_RX")/s · ↑ $(g3_bytes "$S_TX")/s"
+  local spark rate tx
+  ui_spark_r "${S_RXH[@]}"; ui_pad_r "$REPLY" 16; spark=$REPLY
+  g3_bytes_r "$S_RX"; rate=$REPLY
+  panel_row Down "${c_cyan}$spark${c_off} $rate/s"
+  ui_spark_r "${S_TXH[@]}"; ui_pad_r "$REPLY" 16; spark=$REPLY
+  g3_bytes_r "$S_TX"; tx=$REPLY
+  panel_row Up "${c_cyan}$spark${c_off} $tx/s"
+  PANEL_SUM="↓ $rate/s · ↑ $tx/s"
   plat_link
-  PANEL_BODY+=("$(ui_label Link)${LINK_DEV:-offline}${LINK_ADDR:+ ${c_dim}·${c_off} $LINK_ADDR}")
+  panel_row Link "${LINK_DEV:-offline}${LINK_ADDR:+ ${c_dim}·${c_off} $LINK_ADDR}"
   plat_vpn
-  [[ -n $VPN_DEV ]] && PANEL_BODY+=("$(ui_label VPN)$VPN_DEV${VPN_ADDR:+ ${c_dim}·${c_off} $VPN_ADDR}")
+  [[ -n $VPN_DEV ]] && panel_row VPN "$VPN_DEV${VPN_ADDR:+ ${c_dim}·${c_off} $VPN_ADDR}"
   return 0
 }

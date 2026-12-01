@@ -32,6 +32,11 @@ panel_reset() {
   PANEL_FN=() PANEL_ARG=() PANEL_SUMMARY=() PANEL_OF_VIEW=()
 }
 
+panel_row() { # label text -> one more row of the panel being rendered: label column, then text
+  ui_pad_r "$1" 7
+  PANEL_BODY+=("$REPLY$2")
+}
+
 panel_var() { local v=${1//[^a-zA-Z0-9]/_}; printf '%s' "$v"; }   # id -> array-safe name
 
 panel_in_section() { # section -> ids of its registered panels
@@ -55,7 +60,7 @@ panel_render_all() { # run every renderer; body rows land in PB_<id>
 
 # panel_compose <live 0|1> <cols> -> appends the grid to OUT; UI_HITS maps title rows to panels
 panel_compose() {
-  local live=$1 cols=$2 id v marker key title
+  local live=$1 cols=$2 id v marker key
   local -a items=()
   UI_HITS=() PANEL_OF_VIEW=()
   for id in "${PANEL_IDS[@]}"; do
@@ -65,17 +70,17 @@ panel_compose() {
     local -n _view="PV_$v" _body="PB_$v"
     marker="" key=""
     if (( live )); then
-      key=$(keymap_key_for_section "${PANEL_SECTION[$id]}")
+      keymap_key_for_section_r "${PANEL_SECTION[$id]}"; key=$REPLY
       if fold_is "$id"; then marker="▸"; else marker="▾"; fi
     elif fold_is "$id"; then
       marker="▸"
     fi
     if fold_is "$id"; then
-      title=$(ui_title "${PANEL_ICON[$id]}" "${PANEL_TITLE[$id]}" "$marker" "${PANEL_SUMMARY[$id]}" "$key")
-      _view=("$title")
+      ui_title_r "${PANEL_ICON[$id]}" "${PANEL_TITLE[$id]}" "$marker" "${PANEL_SUMMARY[$id]}" "$key"
+      _view=("$REPLY")
     else
-      title=$(ui_title "${PANEL_ICON[$id]}" "${PANEL_TITLE[$id]}" "$marker" "" "$key")
-      _view=("$title" "${_body[@]}")
+      ui_title_r "${PANEL_ICON[$id]}" "${PANEL_TITLE[$id]}" "$marker" "" "$key"
+      _view=("$REPLY" "${_body[@]}")
     fi
     unset -n _view _body
     PANEL_OF_VIEW[PV_$v]=$id

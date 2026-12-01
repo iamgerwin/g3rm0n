@@ -22,6 +22,12 @@
 - `install.sh` must keep working with **bash 3.2** (macOS's own bash): no `mapfile`,
   associative arrays, `${var,,}` or empty arrays under `set -u`. `tests/install.sh`
   runs it with bash 3.2.
+- **Nothing that runs every frame starts a subshell.** `$(...)` costs about a
+  millisecond on Linux and macOS and tens of milliseconds on Windows, and a frame has
+  hundreds of values. Formatters come in pairs: `name_r` leaves its result in `REPLY`
+  (use it in renderers, with `panel_row label text` for a row), `name` prints it (for
+  setup, help and tests). `tests/platform.sh` and `tests/ai.sh` count the subshells of
+  a frame.
 - Use the OS's stock tools only. GNU flags are fine inside `lib/platform/linux.sh`,
   BSD flags inside `lib/platform/darwin.sh`, PowerShell inside `lib/platform/windows.sh`. Anything that isn't part of a stock
   install must be optional and checked with `have <cmd>` before use.

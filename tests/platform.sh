@@ -159,6 +159,16 @@ check "windows sensors: reports what Windows returned" contains "$out" "Windows 
 out=$(win env G3_MOCK_SENSORS=none "$root/g3rm0n" sensors 2>&1)
 check "windows sensors: explains an empty list"     bash -c "grep -q 'none readable' <<<\"\$1\" && grep -q 'Windows thermal zones: 0 reported' <<<\"\$1\"" _ "$out"
 
+# ---- 2x. a frame starts next to no subshells (they are slow on Windows) ------------------
+# shellcheck disable=SC2016  # expanded by the inner bash
+n=$(win bash -c 'source "$1/tests/lib/common.sh"
+  for m in core ui panel fold input keymap header platform/windows system ai dashboard; do source "$1/lib/$m.sh"; done
+  g3_colors; g3_config_load; AI_IDS=(); OUT=(); COLS_NOW=100; sys_static; dash_register
+  frame() { dash_sample; dash_render 1 100; dash_footer_r 2; }
+  frame; count_subshells frame; plat_cleanup' _ "$root" 2>/dev/null)
+out="subshells in one frame: $n"
+check "frame: the system panels start at most 3 subshells (the three lists a backend prints)" test "${n:-99}" -le 3
+
 # ---- 2c. parity: every backend, the same layout and the same features -----------------
 for src in darwin windows native; do
   b=$src; [[ $src == native ]] && b=$native
