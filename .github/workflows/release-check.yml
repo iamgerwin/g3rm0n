@@ -54,6 +54,12 @@ jobs:
             $want = 'g3rm0n ' + ('${{ github.ref_name }}' -replace '^v', '')
             if ($got -ne $want) { throw "installed $got, expected $want" }
           }
-          & $g3 --once --no-ai | Select-Object -First 12
+          # all of it is read before the first lines are shown: cutting the pipe short
+          # ends g3rm0n with an error code, which would fail this step
+          $shot = & $g3 --once --no-ai
+          if ($LASTEXITCODE -ne 0) { throw "g3rm0n --once ended with $LASTEXITCODE" }
+          $shot | Select-Object -First 12
+          if (-not ($shot -match 'CPU')) { throw 'the dashboard did not draw' }
           if (Test-Path (Join-Path $env:LOCALAPPDATA 'g3rm0n\tests')) { throw 'tests were installed' }
           Get-ChildItem -Recurse -File (Join-Path $env:LOCALAPPDATA 'g3rm0n') | ForEach-Object { $_.FullName }
+          exit 0
