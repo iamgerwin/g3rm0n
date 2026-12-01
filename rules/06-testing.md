@@ -12,7 +12,7 @@ shellcheck -x g3rm0n install.sh lib/*.sh completions/g3rm0n.bash tests/*.sh   # 
 tests/smoke.sh                                                 # behavior, no network
 tests/shells.sh                                                # every installed shell
 tests/ui.sh                                                    # folding, keys, mouse
-tests/platform.sh                                              # backend contract, macOS fixtures, native backend
+tests/platform.sh                                              # backend contract, macOS and Windows fixtures, native backend
 tests/ai.sh                                                    # AI refresh intervals, rate limits, cache
 tests/install.sh                                               # run-time files only, tarball, bash 3.2
 tests/docs.sh                                                  # docs match the code
@@ -23,6 +23,12 @@ tests/docs.sh                                                  # docs match the 
 use the helpers in `tests/lib/common.sh` (`pty_run`, `file_mode`, `with_timeout`,
 `iso_utc`) instead of `script -c`, `stat -c` or `date -d`, so a test never needs a
 macOS twin.
+
+On Windows (2022 and 2025, the Windows 10 and 11 kernels), CI runs g3rm0n in Git for
+Windows' bash against the real PowerShell, with the suites that need no
+pseudo-terminal, other shells or symbolic links: `tests/smoke.sh`,
+`tests/platform.sh` and `tests/ai.sh`. Its backend is also tested on
+every machine against recorded snapshots in `tests/mock/windows/`.
 
 `tests/platform.sh` checks every backend against the platform contract, runs the
 macOS backend against recorded macOS output in `tests/mock/darwin/` (so its parsing is

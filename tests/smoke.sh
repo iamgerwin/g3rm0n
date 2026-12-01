@@ -51,7 +51,8 @@ check "OpenRouter credits" contains "$out" "\$8.20 left of \$25.00"
 check "OpenRouter spend" contains "$out" "\$0.42 day"
 
 check "cache holds no tokens" bash -c "! grep -rq 'test' '$XDG_CACHE_HOME/g3rm0n/ai'/*.row"
-check "cache dir is private" test "$(file_mode "$XDG_CACHE_HOME/g3rm0n/ai")" = 700
+if has_file_modes; then check "cache dir is private" test "$(file_mode "$XDG_CACHE_HOME/g3rm0n/ai")" = 700
+else printf '  skip  cache dir is private: no permission bits on this system\n'; fi
 
 out=$("$g3" --once --no-ai 2>&1)
 check "--no-ai hides AI panels" lacks "$out" "AI Tokens"
@@ -66,7 +67,8 @@ check "rejected key shows expired" contains "$out" "expired"
 "$g3" setup --defaults >/dev/null 2>&1
 cfg=$XDG_CONFIG_HOME/g3rm0n/config
 check "setup --defaults writes config" test -f "$cfg"
-check "config is mode 600" test "$(file_mode "$cfg")" = 600
+if has_file_modes; then check "config is mode 600" test "$(file_mode "$cfg")" = 600
+else printf '  skip  config is mode 600: no permission bits on this system\n'; fi
 check "config references, never stores" bash -c "grep -q 'zai.credentials = env:GLM_API_KEY' '$cfg' && ! grep -q '= test' '$cfg'"
 check "config lists detected providers" bash -c "grep -q '^providers = claude codex zai deepseek openrouter' '$cfg'"
 

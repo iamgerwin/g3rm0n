@@ -41,7 +41,7 @@ mistakes already made here, and the rule each one led to), and follow them. In p
 |------|------------|
 | `g3rm0n` | entry point (argument parsing and dispatch) |
 | `lib/` | `core` · `ui` · `panel` · `fold` · `input` · `keymap` · `header` · `system` · `ai` · `dashboard` · `setup` ([ARCHITECTURE.md](ARCHITECTURE.md)) |
-| `lib/platform/` | `linux.sh`, `darwin.sh`: one backend per OS, same contract |
+| `lib/platform/` | `linux.sh`, `darwin.sh`, `windows.sh`: one backend per OS, same contract |
 | `completions/` | bash, zsh, fish |
 | `tests/` | `smoke.sh`, `shells.sh`, `ui.sh`, `platform.sh`, `install.sh`, `docs.sh`; `lib/` helpers; `mock/` fixtures |
 | `scripts/bump-version.sh` | version bump and changelog cut |

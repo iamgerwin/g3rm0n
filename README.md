@@ -114,20 +114,26 @@ that every release tests against the same suite.
 |----------|---------|------------------------|
 | Linux (Ubuntu 20.04+, Debian 11+, Fedora, Arch, …) | `linux` | `/proc`, `/sys`, `df`, `ps`, `ip` |
 | macOS 12 Monterey or newer (Apple silicon and Intel) | `darwin` | `sysctl`, `vm_stat`, `iostat`, `netstat`, `ioreg`, `pmset`, `df`, `ps`, `route` |
+| Windows 10 and 11 | `windows` | Windows PowerShell 5.1 (WMI and .NET), which every Windows 10 and 11 has |
 
-Windows (PowerShell and Command Prompt) is planned for a later release.
+**On Windows**, g3rm0n runs in the bash that [Git for Windows](https://git-scm.com/download/win)
+ships, and reads the real Windows machine, not a Linux layer. This release has the
+backend; the installer for PowerShell and Command Prompt comes next. Until then, run
+it from Git Bash: `git clone https://github.com/iamgerwin/g3rm0n && ./g3rm0n/g3rm0n`.
 
-Where macOS keeps a reading for root only, g3rm0n shows the closest reading any user
-can get, instead of asking for `sudo`:
+Where an operating system keeps a reading for administrators only, or doesn't have
+it, g3rm0n shows the closest reading any user can get, instead of asking for `sudo`:
 
-| Reading | Linux | macOS |
-|---------|-------|-------|
-| `Cores` row | activity of each core | core layout, e.g. `8 performance · 4 efficiency` |
-| `Temp` row | the hottest CPU sensor (`coretemp`, `k10temp`, …), else the hottest sensor | the hottest CPU sensor on Apple silicon (IOKit, as iStat Menus reads it); `no sensors exposed` on Intel Macs |
-| `GPU` row | NVIDIA or AMD usage, memory, temperature | Apple GPU usage |
-| `Used` memory | total minus available | app memory + wired + compressed, as Activity Monitor counts it |
-| Disk `~` row | your home partition, when it's separate | the data volume, where your files live (also what the folded Disk title and the health score watch) |
-| Claude login | `~/.claude/.credentials.json` | the macOS Keychain, where Claude Code keeps it |
+| Reading | Linux | macOS | Windows |
+|---------|-------|-------|---------|
+| `Cores` row | activity of each core | core layout, e.g. `8 performance · 4 efficiency` | activity of each core |
+| `Load` row | load average | load average | the same 1, 5 and 15 minute averages, of busy threads plus the processor queue, counted while g3rm0n runs (Windows keeps no load average) |
+| `Tasks` row | running processes | running processes | processes that used the CPU in the last second |
+| `Temp` row | the hottest CPU sensor (`coretemp`, `k10temp`, …), else the hottest sensor | the hottest CPU sensor on Apple silicon (IOKit, as iStat Menus reads it); `no sensors exposed` on Intel Macs | the hottest ACPI thermal zone; `no sensors exposed` where the firmware reports none (many desktops, every virtual machine) |
+| `GPU` row | NVIDIA or AMD usage, memory, temperature | Apple GPU usage | usage of the busiest graphics adapter, as Task Manager counts it |
+| `Used` memory | total minus available | app memory + wired + compressed, as Activity Monitor counts it | total minus available; `Swap` is the page file |
+| Disk rows | `/`, and `~` for your home partition when it's separate | `/`, and `~` for the data volume, where your files live (also what the folded Disk title and the health score watch) | the system drive (`C:`), and the drive your profile is on when it's another one |
+| Claude login | `~/.claude/.credentials.json` | the macOS Keychain, where Claude Code keeps it | `.claude\.credentials.json` in your profile folder |
 
 ## Requirements
 
@@ -136,8 +142,12 @@ can get, instead of asking for `sudo`:
 - **macOS:** bash 5 from [Homebrew](https://brew.sh) (`brew install bash`); macOS itself
   ships bash 3.2. You don't need to change your login shell: g3rm0n finds bash 5 on its
   own, and zsh, fish and the others keep working as they are.
+- **Windows 10 or 11:** [Git for Windows](https://git-scm.com/download/win)
+  (`winget install Git.Git`), whose bash 5 runs g3rm0n. Windows PowerShell 5.1, which
+  reads the machine, is part of Windows. No administrator rights are needed.
 - **Optional:** `curl` and `jq` for the AI panels (on macOS: `brew install jq` if
-  `jq` is missing); on Linux, `ip` (iproute2) for interface details and `nvidia-smi`
+  `jq` is missing; on Windows, Git for Windows has `curl`, and `winget install jqlang.jq`
+  adds `jq`); on Linux, `ip` (iproute2) for interface details and `nvidia-smi`
   for NVIDIA GPU stats.
 
 ## Install
@@ -407,6 +417,8 @@ openrouter.credentials = env:OPENROUTER_API_KEY
 | `g3rm0n: command not found` | `~/.local/bin` isn't on your `PATH`; the installer printed the line to add for your shell |
 | `g3rm0n needs bash 5 or newer` (macOS) | `brew install bash`. g3rm0n finds it in `/opt/homebrew/bin` or `/usr/local/bin` by itself |
 | `Temp  no sensors exposed` on a Mac | Expected on Intel Macs and virtual machines. On Apple silicon, run `g3rm0n sensors`: its last line says what macOS returned |
+| `Temp  no sensors exposed` on Windows | Expected on virtual machines and on PCs whose firmware reports no thermal zone to Windows. `g3rm0n sensors` says how many Windows reported |
+| The first frame takes a second or two on Windows | Windows PowerShell is starting. It starts once and then keeps running until you quit g3rm0n |
 | Boxes or misaligned bars | Use a UTF-8 locale and a font with box-drawing glyphs |
 | Can't select text with the mouse | Hold Shift (Option on macOS) while dragging, or use `--no-mouse` / `mouse = off` |
 | Clicking a title does nothing | Your terminal isn't sending mouse events (in tmux: `set -g mouse on`). Use the digit keys instead |

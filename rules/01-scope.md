@@ -1,6 +1,6 @@
 # 1. Product scope
 
-g3rm0n is a **read-only monitoring dashboard** for a Linux or macOS machine and for
+g3rm0n is a **read-only monitoring dashboard** for a Linux, macOS or Windows machine and for
 the AI services its owner uses. That is the whole product.
 
 ## In scope
@@ -20,7 +20,10 @@ the AI services its owner uses. That is the whole product.
 - Support for another operating system by faking Linux interfaces or bundling
   compatibility layers. A port is a new platform backend that reads that system's
   real counters with its stock tools ([architecture](../ARCHITECTURE.md#platforms)),
-  and it gets its own discussion first. Windows is the next planned one.
+  and it gets its own discussion first. Windows was decided this way: g3rm0n runs in
+  the bash of Git for Windows (a shell to run in, as Homebrew's bash is on macOS) and
+  every reading comes from Windows itself; a WSL-only port was rejected because it
+  would show the Linux virtual machine instead of the PC.
 - Platform-only features. Every feature works on every supported platform; where an
   OS keeps a reading for root, show the closest unprivileged reading and document it.
 

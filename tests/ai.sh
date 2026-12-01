@@ -23,6 +23,8 @@ near() { (( $1 >= $2 - 5 && $1 <= $2 + 5 )); }    # epoch within a few seconds
 not_due() { ! ai_stale "$1"; }
 fits() { local r; for r in "$@"; do (( $(ui_len "$r") <= 46 )) || return 1; done; }   # rows... -> all inside a panel
 
+# the modules are sourced here, so the character set g3rm0n sets for itself is set too
+[[ ${LC_ALL:-${LC_CTYPE:-${LANG:-}}} == *[Uu][Tt][Ff]* ]] || export LC_CTYPE=C.UTF-8
 export HOME=$tmp/home XDG_CONFIG_HOME=$tmp/config XDG_CACHE_HOME=$tmp/cache XDG_STATE_HOME=$tmp/state
 export PATH="$root/tests/mock:$PATH" NO_COLOR=1 COLUMNS=100 G3_MOCK_LOG=$tmp/requests
 unset CLAUDE_CONFIG_DIR CODEX_HOME GLM_API_KEY ZAI_API_KEY Z_AI_API_KEY DEEPSEEK_API_KEY OPENROUTER_API_KEY
@@ -34,7 +36,7 @@ login test
 echo "g3rm0n AI refresh tests"
 
 # shellcheck source=/dev/null
-for m in core ui panel "platform/$(case $(uname -s) in Darwin) echo darwin ;; *) echo linux ;; esac)" ai; do source "$root/lib/$m.sh"; done
+for m in core ui panel "platform/$(case $(uname -s) in Darwin) echo darwin ;; MINGW*|MSYS*) echo windows ;; *) echo linux ;; esac)" ai; do source "$root/lib/$m.sh"; done
 g3_colors; g3_config_load
 st=$AI_DIR/claude.status
 
@@ -108,7 +110,8 @@ read -r code next fails <"$st"
 check "success after 429s: back to normal"        bash -c "[[ '$code $fails' == '200 0' ]]"
 rm -f "$AI_DIR/claude.row"; login ratelimited; printf '200 1 0\n' >"$st"; ai_refresh claude
 ai_panel claude; out=$(printf '%s\n' "${PANEL_BODY[@]}")
-check "429 with nothing cached: says so, and when" contains "$out" "rate limited · retrying in 30m"
+# (29m when the clock passed a second on the way, which a slow machine does)
+check "429 with nothing cached: says so, and when" bash -c "grep -qE 'rate limited · retrying in (29|30)m' <<<\"\$1\"" _ "$out"
 login test
 
 # ---- older status files (before 0.1.6) -------------------------------------------------------

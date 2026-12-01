@@ -1,0 +1,7 @@
+Fixtures for the Windows backend (lib/platform/windows.sh): stand-ins for the three
+commands it runs. `powershell.exe` plays the helper: it writes snapshots in the format
+the real helper writes on Windows 11, with synthetic values (two of them, a second
+apart, so rates can be measured). `cygpath` and `stat` behave like the ones in Git for
+Windows. tests/platform.sh puts this folder first on PATH and sets G3_PLATFORM=windows,
+so the backend's parsing is tested on any machine. On a real Windows machine, CI also
+runs the backend against the real PowerShell. Never put real machine data in here.

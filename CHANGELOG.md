@@ -6,6 +6,20 @@ All notable changes to g3rm0n are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Windows 10 and 11.** g3rm0n now has a Windows backend with the same six system
+  panels, health score and AI usage as on Linux and macOS. It runs in the bash that
+  Git for Windows ships and reads the real machine through Windows PowerShell (no
+  administrator rights, nothing installed or changed): activity of each core, memory
+  and page file, drives, disk and network rates, battery, GPU usage, thermal zones,
+  the busiest processes, your connection and VPN. Windows keeps no load average, so
+  the `Load` row shows the same 1, 5 and 15 minute averages of busy threads plus the
+  processor queue. The installer for PowerShell and Command Prompt comes in the next
+  release; until then, run `g3rm0n` from Git Bash in a clone.
+- For contributors: the Windows backend is tested on every machine against recorded
+  snapshots (`tests/mock/windows/`), and CI runs it natively on Windows 2022 and 2025.
+
 ### Changed
 
 - For contributors: CI and the release check run on macOS 15 and 26. GitHub retired

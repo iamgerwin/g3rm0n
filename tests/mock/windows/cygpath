@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# "cygpath -w path": the fixtures keep POSIX paths, so the path is returned as it is
+printf '%s\n' "${@: -1}"

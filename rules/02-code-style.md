@@ -10,7 +10,7 @@
 - The guard at the top of `g3rm0n` and `install.sh` must stay POSIX `sh` (and
   zsh-safe: no unquoted word splitting), so `sh g3rm0n`, `zsh g3rm0n`, macOS's bash
   3.2 and `curl … | sh` hand over to bash 5 or fail politely, never with syntax errors.
-- Linux and macOS. Everything OS-specific lives in `lib/platform/<os>.sh` behind the
+- Linux, macOS and Windows. Everything OS-specific lives in `lib/platform/<os>.sh` behind the
   platform contract ([architecture](../ARCHITECTURE.md#platforms)). Shared code must
   not use GNU-only or BSD-only flags (`date -d`, `stat -c`, `sed -i`, `readlink -f`,
   `df --output`, `ps --sort`, …); put the call in a backend, or use a form both have.
@@ -23,7 +23,7 @@
   associative arrays, `${var,,}` or empty arrays under `set -u`. `tests/install.sh`
   runs it with bash 3.2.
 - Use the OS's stock tools only. GNU flags are fine inside `lib/platform/linux.sh`,
-  BSD flags inside `lib/platform/darwin.sh`. Anything that isn't part of a stock
+  BSD flags inside `lib/platform/darwin.sh`, PowerShell inside `lib/platform/windows.sh`. Anything that isn't part of a stock
   install must be optional and checked with `have <cmd>` before use.
 
 ## Layout
@@ -39,6 +39,7 @@ lib/keymap.sh       key bindings as data
 lib/header.sh       the header line, built from components
 lib/platform/linux.sh   Linux backend (the platform contract)
 lib/platform/darwin.sh  macOS backend (the platform contract)
+lib/platform/windows.sh Windows backend (the platform contract)
 lib/system.sh       rates, health score and system panel renderers (all platforms)
 lib/ai.sh           AI providers, cache and AI panel renderer
 lib/dashboard.sh    controller: panel registration, live loop, action dispatch
@@ -46,6 +47,7 @@ lib/setup.sh        g3rm0n setup
 completions/        bash, zsh (_g3rm0n) and fish completions
 tests/              test suites; tests/lib/ shared portable helpers; tests/mock/ fake
                     curl and recorded macOS command output (tests/mock/darwin/)
+                    and Windows helper snapshots (tests/mock/windows/)
 scripts/            maintainer tools (bump-version.sh, readme-sample.sh); never installed
 .githooks/          git hooks (enable with: git config core.hooksPath .githooks)
 .claude/            coding-agent project settings and hooks

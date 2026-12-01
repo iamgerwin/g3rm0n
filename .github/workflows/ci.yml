@@ -53,7 +53,7 @@ jobs:
           /bin/bash --version | head -n1
       - name: Syntax
         run: |
-          bash -n g3rm0n install.sh lib/*.sh lib/platform/*.sh completions/g3rm0n.bash tests/*.sh tests/lib/*.sh tests/mock/curl tests/mock/darwin/[a-z]* tests/mock/tput-pipe/tput scripts/*.sh .githooks/* .claude/hooks/*.sh
+          bash -n g3rm0n install.sh lib/*.sh lib/platform/*.sh completions/g3rm0n.bash tests/*.sh tests/lib/*.sh tests/mock/curl tests/mock/darwin/[a-z]* tests/mock/windows/[a-z]* tests/mock/tput-pipe/tput scripts/*.sh .githooks/* .claude/hooks/*.sh
           zsh -n completions/_g3rm0n tests/zsh-complete.zsh
           fish --no-execute completions/g3rm0n.fish
       - name: ShellCheck
@@ -84,3 +84,59 @@ jobs:
           "$HOME/.local/bin/g3rm0n" version
           ./install.sh --uninstall
           test ! -e "$HOME/.local/bin/g3rm0n"
+  test-windows:
+    # Windows 10 and 11 share these kernels. g3rm0n runs in the bash of Git for Windows
+    # (GitHub's "bash" shell on Windows) and reads the machine through Windows PowerShell.
+    # The suites that need a pseudo-terminal, other shells or symbolic links stay on
+    # Linux and macOS.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Tools on this runner
+        run: |
+          uname -s
+          bash --version | head -n1
+          powershell.exe -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'
+          jq --version
+      - name: Syntax
+        run: bash -n g3rm0n install.sh lib/*.sh lib/platform/*.sh tests/*.sh tests/lib/*.sh tests/mock/curl tests/mock/windows/[a-z]*
+      - name: What the helper reads on this runner (informational)
+        run: |
+          # any PowerShell error is printed here, and the snapshot the panels are drawn from
+          bash -c 'for m in core ui; do source lib/$m.sh; done; source lib/platform/windows.sh
+                   G3_WIN_MODE=sensors MSYS_NO_PATHCONV=1 powershell.exe "${WIN_PS_ARGS[@]}" <<<"$WIN_PS"
+                   g3_colors; plat_static; sleep 3; win_load; cat "$WIN_RUN.snap"; plat_cleanup'
+      - name: One snapshot of this runner
+        if: ${{ !cancelled() }}
+        run: |
+          ./g3rm0n --once --no-ai
+          ./g3rm0n sensors
+      - name: Smoke tests
+        if: ${{ !cancelled() }}
+        run: tests/smoke.sh
+      - name: Platform tests (contract, macOS and Windows fixtures, native backend)
+        if: ${{ !cancelled() }}
+        run: tests/platform.sh
+      - name: AI refresh tests (intervals, rate limits, cache)
+        if: ${{ !cancelled() }}
+        run: tests/ai.sh
+      - name: Cost of a frame on this runner (informational)
+        if: ${{ !cancelled() }}
+        run: |
+          export G3_PLATFORM=windows NO_COLOR=1
+          bash -c 'for m in core ui panel fold input keymap header platform/windows system ai dashboard; do source lib/$m.sh; done
+                   g3_colors; g3_config_load; AI_IDS=(); OUT=(); sys_static; dash_register; sleep 1
+                   for i in 1 2 3 4 5 6; do
+                     s=${EPOCHREALTIME/./}; dash_sample; dash_render 0 100; e=${EPOCHREALTIME/./}
+                     echo "frame $i: $(( (e - s) / 1000 )) ms · helper: $(grep -m1 -E "^top.*powershell" "$WIN_RUN.snap" | cut -f2)% of a core"
+                     sleep 2
+                   done; plat_cleanup'
