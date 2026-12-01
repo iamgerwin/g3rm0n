@@ -8,6 +8,12 @@ All notable changes to g3rm0n are documented here. The format follows
 
 ### Fixed
 
+- For contributors: `tests/platform.sh` no longer fails on a machine where
+  `CLAUDE_CONFIG_DIR` (or `CODEX_HOME`, or an API key) is set. It now clears them
+  like the other suites, so its checks read only their own temp folder.
+- For contributors: `tests/docs.sh` (and with it the pre-commit hook) no longer reports
+  drift for the keys in your own `~/.config/g3rm0n/config`; it checks the built-in
+  config keys only.
 - For contributors: the release check's Windows jobs no longer fail after a good
   install. The step showed the first lines of `g3rm0n --once` by cutting its output
   short, which ends g3rm0n with an error code.

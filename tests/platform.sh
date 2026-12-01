@@ -27,6 +27,9 @@ matches()  { grep -qE -- "$2" <<<"$1"; }
 
 export HOME=$tmp/home XDG_CONFIG_HOME=$tmp/config XDG_CACHE_HOME=$tmp/cache XDG_STATE_HOME=$tmp/state
 export NO_COLOR=1 COLUMNS=100
+# nothing of the developer's own setup may reach the tests: these say where logins
+# and keys are, and g3rm0n honours them
+unset CLAUDE_CONFIG_DIR CODEX_HOME GLM_API_KEY ZAI_API_KEY Z_AI_API_KEY DEEPSEEK_API_KEY OPENROUTER_API_KEY
 mkdir -p "$HOME"
 case $(uname -s) in Darwin) native=darwin ;; MINGW*|MSYS*) native=windows ;; *) native=linux ;; esac
 
