@@ -7,7 +7,8 @@
 #
 # Updates G3_VERSION in lib/core.sh, turns the CHANGELOG "Unreleased" notes into a
 # dated "## [X.Y.Z]" section, rewrites the compare links, and refreshes the
-# "--version X.Y.Z" examples in README.md and install.sh. Then runs tests/docs.sh.
+# "--version X.Y.Z" examples in README.md and install.sh, and the "-Version X.Y.Z"
+# ones of the Windows installer. Then runs tests/docs.sh.
 # It never commits, tags or pushes: see rules/07-git-and-releases.md.
 set -euo pipefail
 
@@ -55,6 +56,9 @@ awk -v new="$new" -v date="$date" -v url="$url" -v old="$old" '
   /^\[Unreleased\]: / { print "[Unreleased]: " url "/compare/v" new "...HEAD"; print "[" new "]: " url "/compare/v" old "...v" new; next }
   { print }' CHANGELOG.md >CHANGELOG.md.tmp && mv CHANGELOG.md.tmp CHANGELOG.md
 for f in README.md install.sh; do sedi -E "s/--version [0-9]+\.[0-9]+\.[0-9]+/--version $new/g" "$f"; done
+# the Windows installer's examples ("-Version X.Y.Z"; its $MinVersion is not an example)
+for f in README.md install.ps1 install.cmd; do sedi -E "s/-Version [0-9]+\.[0-9]+\.[0-9]+/-Version $new/g" "$f"; done
+sedi -E "s/G3_INSTALL_VERSION = '[0-9]+\.[0-9]+\.[0-9]+'/G3_INSTALL_VERSION = '$new'/g" README.md
 
 scripts/readme-sample.sh --update   # the sample screen's footer shows the version
 printf 'Bumped %s -> %s (%s)\n' "$old" "$new" "$date"

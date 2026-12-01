@@ -19,6 +19,12 @@
   character set), because `EPOCHREALTIME`, `printf %.2f`, `read -t` and `awk` follow
   the locale's decimal separator. Don't override `LC_ALL` in modules.
 - Terminal size comes from `ui_term_size`; never from `tput cols`/`tput lines`.
+- `install.ps1` must keep working in **Windows PowerShell 5.1** (what every Windows 10
+  and 11 has): no `?:`, `??`, `&&`/`||` or `-Parallel`; plain ASCII with LF endings
+  (5.1 reads a script without a byte order mark in the system code page); no quotes
+  inside an argument to a native program (5.1 garbles them); and no `exit` outside
+  the last line, because piped into `iex` it would close the user's window.
+  `tests/install-windows.sh` checks what a test can.
 - `install.sh` must keep working with **bash 3.2** (macOS's own bash): no `mapfile`,
   associative arrays, `${var,,}` or empty arrays under `set -u`. `tests/install.sh`
   runs it with bash 3.2.

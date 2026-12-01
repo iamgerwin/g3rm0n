@@ -1,6 +1,6 @@
 # g3rm0n
 
-**A live terminal dashboard for your Linux or Mac and your AI usage.**
+**A live terminal dashboard for your Linux, Mac or Windows PC and your AI usage.**
 
 Type `g3rm0n` to see CPU, memory, disk, power, processes and network at a glance.
 Next to them are your AI subscription limits (Claude, Codex, Z.ai) and prepaid API
@@ -35,6 +35,18 @@ No account, no setup and no admin password. Copy one line, paste it, and you're 
    curl -fsSL https://raw.githubusercontent.com/iamgerwin/g3rm0n/main/install.sh | bash
    ```
 3. Type `g3rm0n` and press <kbd>Enter</kbd>.
+
+**On Windows 10 or 11**
+
+1. Open **PowerShell**: press <kbd>Win</kbd>, type `PowerShell`, press <kbd>Enter</kbd>.
+2. Paste this line and press <kbd>Enter</kbd>:
+
+   ```powershell
+   irm https://raw.githubusercontent.com/iamgerwin/g3rm0n/main/install.ps1 | iex
+   ```
+
+   It asks before installing Git for Windows, which g3rm0n runs in, if you don't have it.
+3. Open a new terminal, type `g3rm0n` and press <kbd>Enter</kbd>.
 
 That's all. Click any panel's title (or press its number) to fold it away, and press
 <kbd>q</kbd> to quit. If you use Claude Code, Codex or Z.ai, your usage limits appear
@@ -117,9 +129,8 @@ that every release tests against the same suite.
 | Windows 10 and 11 | `windows` | Windows PowerShell 5.1 (WMI and .NET), which every Windows 10 and 11 has |
 
 **On Windows**, g3rm0n runs in the bash that [Git for Windows](https://git-scm.com/download/win)
-ships, and reads the real Windows machine, not a Linux layer. This release has the
-backend; the installer for PowerShell and Command Prompt comes next. Until then, run
-it from Git Bash: `git clone https://github.com/iamgerwin/g3rm0n && ./g3rm0n/g3rm0n`.
+ships, and reads the real Windows machine, not a Linux layer. Once installed, you
+start it by typing `g3rm0n` in Command Prompt, PowerShell, Windows Terminal or Git Bash.
 
 Where an operating system keeps a reading for administrators only, or doesn't have
 it, g3rm0n shows the closest reading any user can get, instead of asking for `sudo`:
@@ -173,6 +184,46 @@ brew install bash jq
 curl -fsSL https://raw.githubusercontent.com/iamgerwin/g3rm0n/main/install.sh | bash
 ```
 
+**On Windows 10 or 11**, in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/iamgerwin/g3rm0n/main/install.ps1 | iex
+```
+
+or in Command Prompt:
+
+```bat
+powershell -NoProfile -Command "irm https://raw.githubusercontent.com/iamgerwin/g3rm0n/main/install.ps1 | iex"
+```
+
+It installs the latest release into `%LOCALAPPDATA%\g3rm0n` for your user only (no
+administrator rights) and adds its `bin` folder to your own PATH, so `g3rm0n` works
+in Command Prompt, PowerShell, Windows Terminal and Git Bash. Open a new terminal
+after the first install.
+
+Only the Windows files are installed: the program, its modules, the Windows backend,
+two small launchers and the license. The Linux and macOS backends and the shell
+completions are left out, as the Windows backend is on Linux and macOS.
+
+g3rm0n needs [Git for Windows](https://git-scm.com/download/win), whose bash runs it,
+and `jq` for the AI panels. When one is missing, the installer tells you and asks
+before installing it with `winget`. It never installs anything unasked.
+
+| Windows installer option | What it does | In `install.sh` |
+|--------------------------|--------------|-----------------|
+| `-Version 0.1.8` | Install that release | `--version` |
+| `-From DIR` | Install from an unpacked release or a clone, offline | `--from` |
+| `-Uninstall` | Remove g3rm0n; your config is kept | `--uninstall` |
+| `-Yes` | Install what is missing with `winget`, without asking | |
+| `-NoDeps` | Install nothing but g3rm0n; say what is missing instead | |
+| `-NoPath` | Leave your PATH as it is | |
+| `-GitRoot DIR` | Where Git for Windows is, when the installer doesn't find it | |
+
+Options need the installer as a file: download `install.ps1` and `install.cmd` (or
+clone the repository) and run `install.cmd -Version 0.1.8`. Piped into `iex`, set
+them in the environment first: `$env:G3_INSTALL_VERSION = '0.1.8'`, and likewise
+`G3_INSTALL_YES=1`, `G3_INSTALL_NO_DEPS=1`, `G3_INSTALL_NO_PATH=1`, `G3_INSTALL_GIT_ROOT`.
+
 Other ways:
 
 ```bash
@@ -202,6 +253,7 @@ key, are written in the syntax of the shell you started it from.
 | fish | installed automatically | `set -gx OPENROUTER_API_KEY sk-or-...` |
 | tcsh / csh | none | `setenv OPENROUTER_API_KEY sk-or-...` |
 | nushell | none | `$env.OPENROUTER_API_KEY = "sk-or-..."` |
+| Command Prompt, PowerShell | none | `setx OPENROUTER_API_KEY sk-or-...`, then open a new terminal |
 
 ## Usage
 
@@ -413,7 +465,9 @@ openrouter.credentials = env:OPENROUTER_API_KEY
 | `Temp  no sensors exposed` | No readable sensor. Run `g3rm0n sensors` to see what the system returned |
 | No AI panels at all | Install `curl` and `jq`, then run `g3rm0n setup --show` |
 | A provider is missing | Run `g3rm0n setup --show` to see whether its credential was found |
-| Key is set but shows *not found* | It isn't exported. Use `export` (bash/zsh), `set -gx` (fish) or `setenv` (tcsh) |
+| Key is set but shows *not found* | It isn't exported. Use `export` (bash/zsh), `set -gx` (fish), `setenv` (tcsh), or on Windows `setx` and a new terminal |
+| `g3rm0n` is not recognized (Windows) | Open a new terminal: the PATH change reaches new windows only. Still missing? Run the installer again |
+| `Git for Windows was not found` when starting g3rm0n | Git for Windows was moved or removed. Run the installer again; it finds it, or offers to install it |
 | `g3rm0n: command not found` | `~/.local/bin` isn't on your `PATH`; the installer printed the line to add for your shell |
 | `g3rm0n needs bash 5 or newer` (macOS) | `brew install bash`. g3rm0n finds it in `/opt/homebrew/bin` or `/usr/local/bin` by itself |
 | `Temp  no sensors exposed` on a Mac | Expected on Intel Macs and virtual machines. On Apple silicon, run `g3rm0n sensors`: its last line says what macOS returned |
@@ -429,8 +483,19 @@ openrouter.credentials = env:OPENROUTER_API_KEY
 curl -fsSL https://raw.githubusercontent.com/iamgerwin/g3rm0n/main/install.sh | bash -s -- --uninstall
 ```
 
+On Windows, download [`install.ps1`](install.ps1) and [`install.cmd`](install.cmd)
+into one folder and run:
+
+```bat
+install.cmd -Uninstall
+```
+
+It removes `%LOCALAPPDATA%\g3rm0n` and takes its `bin` folder off your PATH. Git for
+Windows and `jq` stay, whoever installed them.
+
 This keeps your config in `~/.config/g3rm0n` and your folds in
-`~/.local/state/g3rm0n`; delete those folders too for a clean slate.
+`~/.local/state/g3rm0n`; delete those folders too for a clean slate. (On Windows, `~`
+is your profile folder, `%USERPROFILE%`.)
 
 ## Contributing
 

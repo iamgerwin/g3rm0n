@@ -91,6 +91,7 @@ g3_export_hint() { # VAR -> how to export it in the user's shell
     nu)       printf '%senv.%s = …' '$' "$1" ;;
     xonsh)    printf '$%s = …' "$1" ;;
     elvish)   printf 'set-env %s …' "$1" ;;
+    windows)  printf 'setx %s … (then a new terminal)' "$1" ;;   # Command Prompt and PowerShell
     *)        printf 'export %s=…' "$1" ;;
   esac
 }

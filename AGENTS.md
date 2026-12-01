@@ -30,7 +30,7 @@ mistakes already made here, and the rule each one led to), and follow them. In p
 - Never edit the version by hand: `scripts/bump-version.sh patch|minor|major`
   ([git & releases](rules/07-git-and-releases.md)).
 - These must pass before you hand back: `bash -n`, `shellcheck -x`, `tests/smoke.sh`,
-  `tests/shells.sh`, `tests/ui.sh`, `tests/platform.sh`, `tests/install.sh`,
+  `tests/shells.sh`, `tests/ui.sh`, `tests/platform.sh`, `tests/install.sh`, `tests/install-windows.sh`,
   `tests/docs.sh` ([testing](rules/06-testing.md)). CI runs them on Linux and macOS.
 - Don't commit, push, tag or release unless a maintainer asks. Commits carry no tool
   signatures or co-author trailers ([git & releases](rules/07-git-and-releases.md)).
@@ -43,7 +43,8 @@ mistakes already made here, and the rule each one led to), and follow them. In p
 | `lib/` | `core` · `ui` · `panel` · `fold` · `input` · `keymap` · `header` · `system` · `ai` · `dashboard` · `setup` ([ARCHITECTURE.md](ARCHITECTURE.md)) |
 | `lib/platform/` | `linux.sh`, `darwin.sh`, `windows.sh`: one backend per OS, same contract |
 | `completions/` | bash, zsh, fish |
-| `tests/` | `smoke.sh`, `shells.sh`, `ui.sh`, `platform.sh`, `install.sh`, `docs.sh`; `lib/` helpers; `mock/` fixtures |
+| `tests/` | `smoke.sh`, `shells.sh`, `ui.sh`, `platform.sh`, `install.sh`, `install-windows.sh`, `docs.sh`; `lib/` helpers; `mock/` fixtures |
+| `install.sh`, `install.ps1`, `install.cmd` | the installers: Linux and macOS; Windows (PowerShell); Windows (Command Prompt, runs the `.ps1`) |
 | `scripts/bump-version.sh` | version bump and changelog cut |
 | `.githooks/pre-commit` | runs `tests/docs.sh --staged` |
 | `learnings/dump.md` | past mistakes and the rules they led to (living document) |

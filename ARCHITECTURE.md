@@ -169,6 +169,25 @@ contributor docs out of the release tarballs as well. The installer itself stays
 compatible with bash 3.2, because on macOS `curl … | bash` runs the system bash.
 `tests/install.sh` checks all of this.
 
+`install.ps1` is the same installer for Windows (PowerShell and Command Prompt;
+`install.cmd` runs it for the latter). It keeps to the same rules: only the run-time
+files (`Get-RuntimeFiles`: `g3rm0n`, `lib/*.sh`, the Windows backend, `LICENSE`),
+staged and swapped in, for the current user only. What differs is Windows:
+
+- **Where:** `%LOCALAPPDATA%\g3rm0n`, with the launchers in its `bin` folder, which is
+  added to the user's own PATH (read and written unexpanded, in its registry type).
+- **Launchers instead of links:** `bin\g3rm0n.cmd` (Command Prompt, PowerShell) runs
+  g3rm0n in Git for Windows' `bin\bash.exe`, found once at install time, and passes
+  the exit code on; `bin\g3rm0n` does the same for Git Bash. Both find g3rm0n from
+  their own place, so they hold no path with a user name in it.
+- **No completions:** bash, zsh and fish are not the shells the Windows launchers serve.
+- **Dependencies:** Git for Windows is required and `jq` optional; the installer asks
+  before installing either with winget (`-Yes` skips the question, `-NoDeps` only reports).
+- **Constraints:** it must run in Windows PowerShell 5.1, stay plain ASCII, and never
+  call `exit` when piped into `iex` (that would close the user's window).
+
+`tests/install-windows.sh` checks all of this, on Windows runners in CI.
+
 ## AI refresh policy
 
 Each provider's usage is fetched in the background by `ai_refresh` and cached as one

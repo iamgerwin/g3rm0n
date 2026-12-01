@@ -18,6 +18,19 @@ Format of an entry:
 
 ---
 
+## 2026-12-01 · install · The Windows installer refused a perfectly good bash
+- **What happened:** on its first run on Windows, `install.ps1` stopped with "g3rm0n
+  needs bash 5 or newer", on a machine with bash 5.3.
+- **Cause:** it asked bash for its version with `-c 'printf %s "${BASH_VERSION%%.*}"'`.
+  Windows PowerShell 5.1 does not escape quotes inside an argument to a native
+  program, so bash got a different command and printed nothing.
+- **Lesson:** from PowerShell 5.1, never pass quotes inside an argument; ask a program
+  in a way that needs none (`bash --version`). And a check must run where the code
+  runs: the same test also assumed `grep` sees carriage returns, which Git for
+  Windows' `grep` drops.
+- **Enforced by:** `tests/install-windows.sh` on Windows 2022 and 2025 in CI, and
+  `rules/02-code-style.md`.
+
 ## 2026-12-01 · windows · A frame took over a second on Windows
 - **What happened:** the first Windows build drew correct numbers, but one frame took
   about 1.2 s (65 ms on a Mac), and first-frame rates read 7% high.
