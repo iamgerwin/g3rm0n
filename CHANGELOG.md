@@ -22,6 +22,10 @@ All notable changes to g3rm0n are documented here. The format follows
 
 ### Changed
 
+- **Lighter frames.** Padding, bars and the two-column layout are now measured and
+  colored in-process instead of in subshells, which a frame started dozens of. The
+  screen is drawn exactly as before, with less work on every platform (it matters
+  most on Windows, where starting a subshell is slow).
 - For contributors: CI and the release check run on macOS 15 and 26. GitHub retired
   the macOS 14 runners, so those jobs were cancelled on every run.
 
