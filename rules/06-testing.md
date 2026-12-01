@@ -19,7 +19,7 @@ tests/docs.sh                                                  # docs match the 
 ```
 
 **The same suites run on every platform.** CI runs all of them on Ubuntu 22.04 and
-24.04 and on macOS 14 and 15. Write assertions about features, not about one OS:
+24.04 and on macOS 15 and 26. Write assertions about features, not about one OS:
 use the helpers in `tests/lib/common.sh` (`pty_run`, `file_mode`, `with_timeout`,
 `iso_utc`) instead of `script -c`, `stat -c` or `date -d`, so a test never needs a
 macOS twin.
