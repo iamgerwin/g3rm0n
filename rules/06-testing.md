@@ -15,6 +15,7 @@ tests/ui.sh                                                    # folding, keys, 
 tests/platform.sh                                              # backend contract, macOS and Windows fixtures, native backend
 tests/ai.sh                                                    # AI refresh intervals, rate limits, cache
 tests/install.sh                                               # run-time files only, tarball, bash 3.2
+tests/install-windows.sh                                       # install.ps1 and install.cmd (the install itself: on Windows)
 tests/docs.sh                                                  # docs match the code
 ```
 
@@ -27,7 +28,17 @@ macOS twin.
 On Windows (2022 and 2025, the Windows 10 and 11 kernels), CI runs g3rm0n in Git for
 Windows' bash against the real PowerShell, with the suites that need no
 pseudo-terminal, other shells or symbolic links: `tests/smoke.sh`,
-`tests/platform.sh` and `tests/ai.sh`. Its backend is also tested on
+`tests/platform.sh`, `tests/ai.sh` and `tests/install-windows.sh`.
+
+`tests/install-windows.sh` checks the Windows installer. On any machine: that
+`install.ps1` is plain ASCII with LF endings and `install.cmd` has CRLF, that every
+option is a parameter and in the help, that it never calls `exit` when piped into
+`iex`, and that only the Windows backend is in its run-time set. On Windows: a real
+install into a temp folder (exactly the run-time files, no other backend, no
+completions), the launchers from Command Prompt, PowerShell and Git Bash, an update
+that leaves nothing behind, the refusals (no Git for Windows, a release without a
+Windows backend, an older version) and uninstall. In CI on Windows only: the user's
+PATH (added once, kept as written, removed again) and a download from GitHub. Its backend is also tested on
 every machine against recorded snapshots in `tests/mock/windows/`.
 
 `tests/platform.sh` checks every backend against the platform contract, runs the

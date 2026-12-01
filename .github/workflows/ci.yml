@@ -75,6 +75,8 @@ jobs:
         run: tests/ui.sh
       - name: Install tests (run-time files only, release tarball, bash 3.2)
         run: tests/install.sh
+      - name: Windows installer tests (the installers' own shape; the install runs on Windows)
+        run: tests/install-windows.sh
       - name: Docs drift check
         run: tests/docs.sh
       - name: Installer (from checkout, clean HOME)
@@ -88,7 +90,7 @@ jobs:
     # Windows 10 and 11 share these kernels. g3rm0n runs in the bash of Git for Windows
     # (GitHub's "bash" shell on Windows) and reads the machine through Windows PowerShell.
     # The suites that need a pseudo-terminal, other shells or symbolic links stay on
-    # Linux and macOS.
+    # Linux and macOS; the Windows installer is tested here.
     strategy:
       fail-fast: false
       matrix:
@@ -129,6 +131,9 @@ jobs:
       - name: AI refresh tests (intervals, rate limits, cache)
         if: ${{ !cancelled() }}
         run: tests/ai.sh
+      - name: Windows installer tests (install, launchers, update, PATH, download, uninstall)
+        if: ${{ !cancelled() }}
+        run: tests/install-windows.sh
       - name: Cost of a frame on this runner (informational)
         if: ${{ !cancelled() }}
         run: |

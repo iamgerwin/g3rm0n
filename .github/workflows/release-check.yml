@@ -32,3 +32,28 @@ jobs:
           "$HOME/.local/bin/g3rm0n" --once --no-ai | head -n 12
           test ! -e "$HOME/.local/share/g3rm0n/tests"
           ls -R "$HOME/.local/share/g3rm0n"
+
+  install-windows:
+    # the one-line installer for PowerShell, the way Windows users run it
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: One-line install in a clean profile folder
+        shell: powershell
+        run: |
+          $env:LOCALAPPDATA = Join-Path $env:RUNNER_TEMP 'local'
+          $env:G3_INSTALL_NO_DEPS = '1'
+          irm https://raw.githubusercontent.com/iamgerwin/g3rm0n/main/install.ps1 | iex
+          $g3 = Join-Path $env:LOCALAPPDATA 'g3rm0n\bin\g3rm0n.cmd'
+          $got = & $g3 version
+          $got
+          if ('${{ github.event_name }}' -eq 'release') {
+            $want = 'g3rm0n ' + ('${{ github.ref_name }}' -replace '^v', '')
+            if ($got -ne $want) { throw "installed $got, expected $want" }
+          }
+          & $g3 --once --no-ai | Select-Object -First 12
+          if (Test-Path (Join-Path $env:LOCALAPPDATA 'g3rm0n\tests')) { throw 'tests were installed' }
+          Get-ChildItem -Recurse -File (Join-Path $env:LOCALAPPDATA 'g3rm0n') | ForEach-Object { $_.FullName }

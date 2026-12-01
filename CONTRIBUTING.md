@@ -18,6 +18,7 @@ read it before you start.
    tests/ui.sh       # folding, keys and mouse, in a pseudo-terminal
    tests/platform.sh # every OS backend against the same contract
    tests/install.sh  # what gets installed, and that it runs
+   tests/install-windows.sh  # the Windows installer (the install itself runs on Windows, in CI)
    tests/docs.sh     # docs match the code
    ```
 

@@ -26,7 +26,7 @@ g3rm0n follows [Semantic Versioning](https://semver.org/):
 - **PATCH**: fixes and wording that keep all existing behavior.
 
 The version lives in `G3_VERSION` in `lib/core.sh`, and it is mirrored in
-`CHANGELOG.md` and in the `--version` examples. `scripts/bump-version.sh` changes all
+`CHANGELOG.md` and in the `--version` examples (`-Version` in the Windows installer). `scripts/bump-version.sh` changes all
 of them together; `tests/docs.sh` fails if they disagree. Pick the part to bump from
 the `Unreleased` notes: anything under **Removed**, or a breaking **Changed** →
 major; anything under **Added** → minor (while the version is `0.x`, a minor bump is
@@ -43,6 +43,7 @@ optional for small additions that change no existing behavior); otherwise patch.
 5. On `main`, create an annotated tag: `git tag -a vX.Y.Z -m "g3rm0n vX.Y.Z"`, and push it.
 6. Publish a GitHub release from the tag, titled `g3rm0n vX.Y.Z`, using that version's
    CHANGELOG section as the notes.
-7. Check the one-line installer against the new release in a clean `HOME`, on Linux
-   and on macOS. The `release-check` workflow does this on every published release
-   (Ubuntu 22.04/24.04, macOS 15/26, with macOS's own `/bin/bash`); make sure it's green.
+7. Check the one-line installers against the new release in a clean home folder, on
+   Linux, macOS and Windows. The `release-check` workflow does this on every published
+   release (Ubuntu 22.04/24.04, macOS 15/26 with macOS's own `/bin/bash`, Windows
+   2022/2025 with Windows PowerShell); make sure it's green.

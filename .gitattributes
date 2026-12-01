@@ -24,3 +24,7 @@ g3rm0n  text eol=lf
 /tests/mock/**   text eol=lf
 /.githooks/*     text eol=lf
 /completions/*   text eol=lf
+
+# Command Prompt wants CRLF in batch files; PowerShell reads LF, also piped into iex
+*.cmd   text eol=crlf
+*.ps1   text eol=lf

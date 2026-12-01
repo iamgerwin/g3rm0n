@@ -15,8 +15,22 @@ All notable changes to g3rm0n are documented here. The format follows
   and page file, drives, disk and network rates, battery, GPU usage, thermal zones,
   the busiest processes, your connection and VPN. Windows keeps no load average, so
   the `Load` row shows the same 1, 5 and 15 minute averages of busy threads plus the
-  processor queue. The installer for PowerShell and Command Prompt comes in the next
-  release; until then, run `g3rm0n` from Git Bash in a clone.
+  processor queue.
+- **A Windows installer**, for PowerShell and Command Prompt:
+  `irm https://raw.githubusercontent.com/iamgerwin/g3rm0n/main/install.ps1 | iex`.
+  It installs for the current user, without administrator rights, and puts `g3rm0n`
+  on your PATH, so it runs from Command Prompt, PowerShell, Windows Terminal and Git
+  Bash. Like `install.sh`, it copies only what g3rm0n needs to run, and only the
+  Windows backend. When Git for Windows (whose bash runs g3rm0n) or `jq` (for the AI
+  panels) is missing, it asks before installing it with winget; `-NoDeps` only tells
+  you what is missing, `-Yes` installs without asking. `-Version`, `-From` and
+  `-Uninstall` work as `--version`, `--from` and `--uninstall` do in `install.sh`.
+- Hints about API keys are phrased for Command Prompt and PowerShell when g3rm0n is
+  started from them: `setx NAME …`, then a new terminal.
+- For contributors: `tests/install-windows.sh` covers the Windows installer (its shape
+  on any machine; a real install, the launchers, update, PATH and a download on
+  Windows in CI), the release check installs on Windows too, and
+  `scripts/bump-version.sh` keeps the installer's `-Version` examples current.
 - For contributors: the Windows backend is tested on every machine against recorded
   snapshots (`tests/mock/windows/`), and CI runs it natively on Windows 2022 and 2025.
 

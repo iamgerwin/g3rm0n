@@ -70,6 +70,12 @@ for f in README.md install.sh; do
   done < <(grep -oE -- '--version [0-9]+\.[0-9]+\.[0-9]+' "$f" | awk '{print $2}')
 done
 
+for f in README.md install.ps1 install.cmd; do   # the Windows installer's examples
+  while read -r ex; do
+    check "$f shows '-Version $ex' but the current version is $v" test "$ex" = "$v"
+  done < <(grep -oE -- "-Version [0-9]+\.[0-9]+\.[0-9]+|G3_INSTALL_VERSION = '[0-9]+\.[0-9]+\.[0-9]+'" "$f" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
+done
+
 # ---- sections, options, providers: code vs README vs completions ---------------
 for s in "${G3_SECTIONS[@]}"; do
   check "section '$s' missing from README.md" in_file README.md "\`$s\`"

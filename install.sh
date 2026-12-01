@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Install g3rm0n for the current user, on Linux or macOS (no root needed).
+# (On Windows: install.ps1, for PowerShell and Command Prompt.)
 #
 #   curl -fsSL https://raw.githubusercontent.com/iamgerwin/g3rm0n/main/install.sh | bash
 #   ./install.sh                 from a git checkout: links the checkout (live-editable)
@@ -51,7 +52,8 @@ platform() { # -> linux / darwin, or fail
   case $(uname -s) in
     Linux) printf linux ;;
     Darwin) printf darwin ;;
-    *) fail "g3rm0n runs on Linux and macOS (this system is $(uname -s))" ;;
+    MINGW*|MSYS*) fail "on Windows, install from PowerShell:  irm https://raw.githubusercontent.com/$REPO/main/install.ps1 | iex" ;;
+    *) fail "g3rm0n runs on Linux, macOS and Windows (this system is $(uname -s))" ;;
   esac
 }
 
