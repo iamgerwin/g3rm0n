@@ -18,6 +18,37 @@ Format of an entry:
 
 ---
 
+## 2026-12-01 · windows · A frame took over a second on Windows
+- **What happened:** the first Windows build drew correct numbers, but one frame took
+  about 1.2 s (65 ms on a Mac), and first-frame rates read 7% high.
+- **Cause:** command substitution. Each `$(...)` starts a subshell: about a
+  millisecond on Linux and macOS, tens of milliseconds on Windows. A frame started
+  over a hundred, most of them inside `ui_pad`, `ui_bar` and `ui_grid`.
+- **Lesson:** code that runs every frame returns its result in a variable (`REPLY`,
+  `printf -v`), never through `$(...)`. Measure a frame on the slowest platform
+  before calling a backend done.
+- **Enforced by:** CI's "Cost of a frame on this runner" step on Windows (informational),
+  and review.
+
+## 2026-12-01 · windows · One-shot mode never finished with a long-lived helper
+- **What happened:** `g3rm0n --once` hung with the Windows backend.
+- **Cause:** one-shot mode ends with a bare `wait`, which waits for every background
+  job. The macOS probes end by themselves; the Windows helper runs until it is told
+  to stop.
+- **Lesson:** a backend's long-lived background process is `disown`ed, and is stopped
+  by `plat_cleanup`.
+- **Enforced by:** `tests/platform.sh` (the Windows fixture's helper keeps running until
+  it is stopped, as the real one does).
+
+## 2026-12-01 · tests · Tests that passed only where they were written
+- **What happened:** on Windows, four checks failed though g3rm0n was right: `jq`
+  ended its lines with a carriage return, files have no permission bits, no UTF-8
+  locale was preset, and a second passed between two steps ("retrying in 29m").
+- **Cause:** assumptions about the machine running the tests, not about g3rm0n.
+- **Lesson:** a check states what it needs (`has_file_modes`, its own locale) and
+  allows for a slow machine; exact figures come from fixtures away from rounding edges.
+- **Enforced by:** CI on Windows 2022 and 2025.
+
 ## 2026-10-18 · tests · A loop variable overwrote the script's own option
 - **What happened:** after adding a loop to `tests/docs.sh`, a plain run started
   reporting "code changed … but CHANGELOG.md was not updated".
