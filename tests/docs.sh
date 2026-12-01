@@ -100,6 +100,7 @@ done
 for k in "${KEYMAP_HELP[@]}"; do
   check "key '${k%%|*}' (KEYMAP_HELP) missing from the README keys table" grep -qF -- "| \`${k%%|*}\`" README.md
 done
+G3_CONFIG_FILE=""   # the built-in keys only, not the ones in this developer's own config
 g3_config_load
 for key in "${!CFG[@]}"; do
   check "config key '$key' missing from the README configuration table" grep -qF -- "| \`$key\`" README.md
