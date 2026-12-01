@@ -14,6 +14,9 @@ All notable changes to g3rm0n are documented here. The format follows
 - For contributors: `tests/docs.sh` (and with it the pre-commit hook) no longer reports
   drift for the keys in your own `~/.config/g3rm0n/config`; it checks the built-in
   config keys only.
+- For contributors: a check in `tests/ai.sh` no longer fails now and then on a slow
+  machine. It expected "retry 30m" to the minute, and read "retry 29m" when a second
+  had passed between two steps.
 - For contributors: the release check's Windows jobs no longer fail after a good
   install. The step showed the first lines of `g3rm0n --once` by cutting its output
   short, which ends g3rm0n with an error code.

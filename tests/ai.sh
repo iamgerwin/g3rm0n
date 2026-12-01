@@ -97,7 +97,8 @@ check "429: last good numbers kept"               test -s "$AI_DIR/claude.row"
 ai_panel claude; out=$(printf '%s\n' "${PANEL_BODY[@]}")
 check "429 panel: numbers stay on screen"         contains "$out" "42%"
 check "429 panel: no alarming Status row"         lacks "$out" "Status"
-check "429 panel: says when it retries"           contains "$out" "retry 30m"
+# (29m when the clock passed a second on the way, which a slow machine does)
+check "429 panel: says when it retries"           bash -c "grep -qE 'retry (29|30)m' <<<\"\$1\"" _ "$out"
 check "429 panel: says how old the numbers are"   bash -c "grep -qE '(<1m|[0-9]+m) ago' <<<\"\$1\"" _ "$out"
 check "429 panel: every row fits the panel"       fits "${PANEL_BODY[@]}"
 login ratelimited-noheader
@@ -110,7 +111,6 @@ read -r code next fails <"$st"
 check "success after 429s: back to normal"        bash -c "[[ '$code $fails' == '200 0' ]]"
 rm -f "$AI_DIR/claude.row"; login ratelimited; printf '200 1 0\n' >"$st"; ai_refresh claude
 ai_panel claude; out=$(printf '%s\n' "${PANEL_BODY[@]}")
-# (29m when the clock passed a second on the way, which a slow machine does)
 check "429 with nothing cached: says so, and when" bash -c "grep -qE 'rate limited · retrying in (29|30)m' <<<\"\$1\"" _ "$out"
 login test
 
