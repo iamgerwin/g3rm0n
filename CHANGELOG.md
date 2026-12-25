@@ -8,6 +8,8 @@ All notable changes to g3rm0n are documented here. The format follows
 
 ### Fixed
 
+- The Mac quick start now reuses installed bash and jq versions. If bash 5 is
+  missing, the installer explains how to proceed when Homebrew has no bottle.
 - For contributors: `tests/platform.sh` no longer fails on a machine where
   `CLAUDE_CONFIG_DIR` (or `CODEX_HOME`, or an API key) is set. It now clears them
   like the other suites, so its checks read only their own temp folder.

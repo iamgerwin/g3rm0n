@@ -18,6 +18,14 @@ Format of an entry:
 
 ---
 
+## 2026-12-25 · install · Homebrew blocked the Mac quick start
+- **What happened:** on macOS 27, Homebrew reported no bottles for bash and jq.
+- **Cause:** `brew install bash jq &&` stopped the installer from running, even
+  when the user already had jq.
+- **Lesson:** let the installer check for bash first. Keep optional packages
+  separate and explain how to build bash when a bottle is unavailable.
+- **Enforced by:** `tests/docs.sh` checks the Mac quick start.
+
 ## 2026-12-01 · install · The Windows installer refused a perfectly good bash
 - **What happened:** on its first run on Windows, `install.ps1` stopped with "g3rm0n
   needs bash 5 or newer", on a machine with bash 5.3.

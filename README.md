@@ -20,10 +20,12 @@ No account, no setup and no admin password. Copy one line, paste it, and you're 
 2. Paste this line and press <kbd>Return</kbd>:
 
    ```bash
-   brew install bash jq && curl -fsSL https://raw.githubusercontent.com/iamgerwin/g3rm0n/main/install.sh | bash
+   curl -fsSL https://raw.githubusercontent.com/iamgerwin/g3rm0n/main/install.sh | bash
    ```
 
-   No Homebrew yet? Get it first from [brew.sh](https://brew.sh). It's one line too.
+   If the installer asks for bash 5, run `brew install bash` with
+   [Homebrew](https://brew.sh), then repeat step 2. If Homebrew says
+   `no bottle available`, see [Mac installation](#mac-installation).
 3. Type `g3rm0n` and press <kbd>Return</kbd>.
 
 **On Linux** (Ubuntu, Debian, Fedora, Arch, …)
@@ -150,7 +152,7 @@ it, g3rm0n shows the closest reading any user can get, instead of asking for `su
 
 - **Linux:** bash 5 or newer, GNU coreutils and procps (`ps`), which come with every
   mainstream distribution.
-- **macOS:** bash 5 from [Homebrew](https://brew.sh) (`brew install bash`); macOS itself
+- **macOS:** bash 5 or newer (available from [Homebrew](https://brew.sh)); macOS itself
   ships bash 3.2. You don't need to change your login shell: g3rm0n finds bash 5 on its
   own, and zsh, fish and the others keep working as they are.
 - **Windows 10 or 11:** [Git for Windows](https://git-scm.com/download/win)
@@ -177,12 +179,21 @@ Only what g3rm0n needs to run is installed: the program, its modules, the backen
 for your operating system, the completions and the license (about 100 KB, against about 430 KB for the whole repository). Tests,
 docs and development tools stay in the repository.
 
-**On a Mac**, install bash 5 first, then run the command above:
+#### Mac installation
 
-```bash
-brew install bash jq
-curl -fsSL https://raw.githubusercontent.com/iamgerwin/g3rm0n/main/install.sh | bash
-```
+The installer checks for bash 5 on `PATH` and in both standard Homebrew locations.
+If it's missing, run `brew install bash`, then rerun the [installer](#install).
+
+If Homebrew says **`bash: no bottle available!`**, it couldn't find a prebuilt
+package for your Mac. Run `brew update` and retry `brew install bash`. On a
+macOS prerelease, a package may still be unavailable. With Xcode Command Line
+Tools installed, you can try `brew install --build-from-source bash`. Source
+builds can fail on prereleases too. Once bash 5 is available, rerun the installer.
+
+`jq` is optional. If `jq --version` works, keep your copy. If it's missing,
+you can install it later with `brew install jq` to enable the AI panels.
+
+#### Windows installation
 
 **On Windows 10 or 11**, in PowerShell:
 

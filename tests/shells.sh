@@ -170,8 +170,8 @@ fi
 ihome=$tmp/ihome
 mkdir -p "$ihome"
 # a minimal PATH without ~/.local/bin, plus wherever the shells under test live
-ipath=/usr/local/bin:/usr/bin:/bin
-for sh in bash zsh fish; do has_shell "$sh" && ipath+=":$(dirname "$(command -v "$sh")")"; done
+ipath="$(dirname "$(command -v bash)"):/usr/local/bin:/usr/bin:/bin"
+for sh in zsh fish; do has_shell "$sh" && ipath+=":$(dirname "$(command -v "$sh")")"; done
 iclean=(env -i "HOME=$ihome" "PATH=$ipath" "TERM=dumb" "LANG=C.UTF-8")
 inst=$("${iclean[@]}" bash "$root/install.sh" 2>&1)
 check "installer: links the binary" test -L "$ihome/.local/bin/g3rm0n"
