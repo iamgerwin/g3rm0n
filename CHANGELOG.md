@@ -6,6 +6,8 @@ All notable changes to g3rm0n are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-25
+
 ### Changed
 
 - Pull requests and pushes to `main` now run tests on Ubuntu 24.04, macOS 26
@@ -358,7 +360,8 @@ First release.
 - User-level installer with fish PATH setup, bash and fish completions, and uninstall.
 - Contribution rules in `rules/`, smoke tests with a mock `curl`, and CI on Ubuntu 22.04 and 24.04.
 
-[Unreleased]: https://github.com/iamgerwin/g3rm0n/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/iamgerwin/g3rm0n/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/iamgerwin/g3rm0n/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/iamgerwin/g3rm0n/compare/v0.1.8...v0.2.0
 [0.1.8]: https://github.com/iamgerwin/g3rm0n/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/iamgerwin/g3rm0n/compare/v0.1.6...v0.1.7
