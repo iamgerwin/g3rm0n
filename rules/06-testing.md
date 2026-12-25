@@ -52,7 +52,8 @@ installing OS's backend, that the installed copy runs on its own, that release
 tarballs carry no dev files, that the latest release is found without the
 rate-limited GitHub API (with a clear message when it can't be), and that the
 installer works under bash 3.2 (CI's macOS
-`/bin/bash`; locally, point `G3_TEST_BASH32` at one).
+`/bin/bash`; locally, point `G3_TEST_BASH32` at one). Keep the bash 5 directory
+first on the clean test PATH so a custom installation works without Homebrew.
 
 `tests/ai.sh` covers the AI refresh policy with the mock `curl` and its request log:
 intervals and `<provider>.refresh`, backoff and `Retry-After`, the cross-process

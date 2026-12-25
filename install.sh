@@ -164,7 +164,10 @@ if bash5=$(find_bash5); then
   bash5_v=$("$bash5" -c 'printf %s "${BASH_VERSION%%(*}"')
 else
   if [[ $plat == darwin ]]; then
-    fail "g3rm0n needs bash 5 or newer; macOS ships 3.2. Install it with Homebrew (https://brew.sh): brew install bash"
+    fail "g3rm0n needs bash 5 or newer; macOS ships 3.2.
+Install it with Homebrew (https://brew.sh): brew install bash
+If Homebrew says 'no bottle available', try: brew install --build-from-source bash
+Then rerun the installer."
   fi
   fail "bash 5 or newer is required"
 fi

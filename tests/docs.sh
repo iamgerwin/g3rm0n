@@ -31,6 +31,10 @@ check() { # description command... : silent when it holds, loud when it drifts
 }
 in_file() { grep -qF -- "$2" "$1"; }
 
+# Homebrew can fail before the installer gets a chance to check for bash 5.
+check "Mac quick start must run the installer directly" grep -Eq \
+  '^[[:space:]]*curl .*install\.sh \| bash$' <(sed -n '/^\*\*On a Mac\*\*$/,/^\*\*On Linux/p' README.md)
+
 # the facts, read from the code itself
 export HOME=${HOME:-/nonexistent}
 # shellcheck source=/dev/null

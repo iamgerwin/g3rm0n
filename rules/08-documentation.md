@@ -41,6 +41,8 @@ check only moves the failure to the pull request.
 
 ## What it enforces
 
+- **Mac quick start:** run the installer directly so Homebrew cannot block its
+  dependency checks.
 - **Version:** `G3_VERSION` in `lib/core.sh` is `MAJOR.MINOR.PATCH`, equals the newest
   dated release in `CHANGELOG.md`, and equals every `--version X.Y.Z` example in
   `README.md` and `install.sh`.

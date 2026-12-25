@@ -29,8 +29,9 @@ h=$tmp/home
 share=$h/.local/share/g3rm0n
 mkdir -p "$h"
 # a clean environment, but with this machine's bash 5 and shells reachable
-ipath=/usr/bin:/bin
-for c in bash zsh fish jq curl; do command -v "$c" >/dev/null 2>&1 && ipath+=":$(dirname "$(command -v "$c")")"; done
+# Keep a custom bash 5 ahead of macOS's /bin/bash in the clean environment.
+ipath="$(dirname "$(command -v bash)"):/usr/bin:/bin"
+for c in zsh fish jq curl; do command -v "$c" >/dev/null 2>&1 && ipath+=":$(dirname "$(command -v "$c")")"; done
 clean=(env -i "HOME=$h" "PATH=$ipath" "TERM=dumb" "LANG=en_US.UTF-8")
 
 echo "g3rm0n install tests ($plat)"
