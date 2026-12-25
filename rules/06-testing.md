@@ -19,13 +19,13 @@ tests/install-windows.sh                                       # install.ps1 and
 tests/docs.sh                                                  # docs match the code
 ```
 
-**The same suites run on every platform.** CI runs all of them on Ubuntu 22.04 and
-24.04 and on macOS 15 and 26. Write assertions about features, not about one OS:
+CI runs all suites on Ubuntu 24.04 and macOS 26. Release checks cover older
+runner images too. Write assertions about features, not about one OS:
 use the helpers in `tests/lib/common.sh` (`pty_run`, `file_mode`, `with_timeout`,
 `iso_utc`) instead of `script -c`, `stat -c` or `date -d`, so a test never needs a
 macOS twin.
 
-On Windows (2022 and 2025, the Windows 10 and 11 kernels), CI runs g3rm0n in Git for
+On Windows Server 2025, CI runs g3rm0n in Git for
 Windows' bash against the real PowerShell, with the suites that need no
 pseudo-terminal, other shells or symbolic links: `tests/smoke.sh`,
 `tests/platform.sh`, `tests/ai.sh` and `tests/install-windows.sh`.

@@ -57,7 +57,7 @@ esac
 
 case $(uname -s) in
   MINGW*|MSYS*) ;;
-  *) skipped "the install itself: needs Windows (CI runs it on Windows 2022 and 2025)"
+  *) skipped "the install itself: needs Windows (CI runs it on Windows Server 2025)"
      printf '\n%d passed, %d failed, %d skipped\n' "$pass" "$fail" "$skip"
      (( fail == 0 )); exit ;;
 esac

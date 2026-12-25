@@ -6,6 +6,11 @@ All notable changes to g3rm0n are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Pull requests and pushes to `main` now run tests on Ubuntu 24.04, macOS 26
+  and Windows Server 2025. Published releases still get all six installer checks.
+
 ### Fixed
 
 - The Mac quick start now reuses installed bash and jq versions. If bash 5 is
