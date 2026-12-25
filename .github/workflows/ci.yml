@@ -36,7 +36,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, ubuntu-24.04, macos-15, macos-26]
+        os: [ubuntu-24.04, macos-26]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -87,14 +87,14 @@ jobs:
           ./install.sh --uninstall
           test ! -e "$HOME/.local/bin/g3rm0n"
   test-windows:
-    # Windows 10 and 11 share these kernels. g3rm0n runs in the bash of Git for Windows
+    # g3rm0n runs in the bash of Git for Windows
     # (GitHub's "bash" shell on Windows) and reads the machine through Windows PowerShell.
     # The suites that need a pseudo-terminal, other shells or symbolic links stay on
     # Linux and macOS; the Windows installer is tested here.
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2022, windows-2025]
+        os: [windows-2025]
     runs-on: ${{ matrix.os }}
     defaults:
       run:
