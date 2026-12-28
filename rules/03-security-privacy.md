@@ -5,11 +5,21 @@ g3rm0n sits next to credentials for paid services. These rules are not optional.
 ## Credentials are referenced, never stored
 
 - A provider's credential is a **reference**: `file:<path>` (a login file another CLI
-  already keeps) or `env:<VARIABLE>` (an API key the user already exported).
+  already keeps), `env:<VARIABLE>` (an API key the user already exported),
+  `dotenv:<path>` (an API key in a `NAME=value` file), `keychain:<service>`, or `auto`
+  (look in the usual places every time).
 - `g3rm0n setup` records only that reference. It must never read a key's value
   for display, copy it, print it, or write it to the config, cache or any log.
-- Detection may test whether a variable is non-empty or a file is readable. It must
-  not print or compare the value.
+- Detection may test whether a variable is non-empty, a file is readable or a
+  `NAME=value` file sets a provider's key. It must not print or compare the value.
+- A `NAME=value` file is **parsed, never sourced**, and only the provider's own names
+  are read from it. A value that couldn't be a token (`$(…)`, `${…}`, `op://…`) counts
+  as not set. It must never be run, expanded or sent.
+- The places searched are a fixed list (`AI_DOTENV`). Never search the current folder
+  or project folders: what is shown, and which key is used, can't depend on where
+  g3rm0n was started.
+- A place the user names in the config is the only one tried. Never fall back to
+  another key without saying so: it may belong to another account.
 - Read the secret only at request time, inside the provider's fetch function, and
   keep it in a local variable.
 
@@ -18,7 +28,8 @@ g3rm0n sits next to credentials for paid services. These rules are not optional.
 - Send a credential **only** to that provider's own API host. Never send it to a
   third party, a proxy you added, an analytics endpoint or a "helper" service.
 - Pass auth headers to curl on **stdin** (`ai_get` does this with `-H @-`), never as
-  command-line arguments, which any local user can read in `ps`.
+  command-line arguments, which any local user can read in `ps`. The mock `curl` in the
+  tests refuses a request that does.
 - Make read-only `GET` requests to usage and balance endpoints only. Never call
   endpoints that change an account, spend money or refresh/rotate a token.
 - Respect rate limits. A provider is called at most once per `ai_ttl` (60 s, or longer

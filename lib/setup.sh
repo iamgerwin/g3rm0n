@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # setup.sh — `g3rm0n setup`: choose sections and AI providers, write the config.
-# Setup never reads, prints or stores a key. For each provider it only records
-# WHERE the credential already lives on this machine (file:<path> or env:<VAR>).
+# Setup never prints, copies or stores a key. For each provider it only records
+# WHERE the credential already lives on this machine (see the references in ai.sh).
 
 setup_usage() {
   cat <<EOF
@@ -61,37 +61,59 @@ ui_checklist() {
   return 0
 }
 
-setup_provider_note() { # id -> where its credential was found, or how to provide one
-  local ref; ref=$(ai_detect "$1")
+setup_ref() { # id -> the reference setup writes for it
+  # A reference that works stays as it is, also one set by hand. Otherwise an API key is
+  # looked for every time (auto), so it can move without the panel disappearing.
+  local ref=${CFG[$1.credentials]:-auto}
+  if [[ $ref == auto || -z $(setup_place "$1" "$ref") ]]; then
+    if [[ -n ${AI_ENV[$1]:-} ]]; then ref=auto
+    else ref=$(ai_detect "$1"); ref=${ref:-file:$(ai_default_file "$1")}; fi
+  fi
+  [[ $ref == file:* ]] && ref="file:$(g3_tilde "${ref#file:}")"
+  printf '%s' "$ref"
+}
+
+setup_place() { # id reference -> the place it stands for ("auto" is looked up), or nothing if unusable
+  local ref=$2
+  [[ $ref == auto ]] && ref=$(ai_detect "$1")
+  # file: is a CLI's JSON login, which a provider with an API key doesn't have
+  [[ $ref == file:* && -n ${AI_ENV[$1]:-} ]] && return 0
+  ai_ref_ready "$ref" "$1" && printf '%s' "$ref"
+  return 0
+}
+
+setup_provider_note() { # id reference -> where its credential was found, or how to provide one
+  local ref; ref=$(setup_place "$1" "$2")
   case $ref in
-    file:*) printf 'found · %s' "$(g3_tilde "${ref#file:}")" ;;
+    file:*|dotenv:*) printf 'found · %s' "$(g3_tilde "$(g3_expand "${ref#*:}")")" ;;
     keychain:*) printf 'found · macOS Keychain' ;;
     env:*)  printf 'found · %s%s' '$' "${ref#env:}" ;;
-    *) if [[ -n ${AI_ENV[$1]:-} ]]; then printf 'not found · %s' "$(g3_export_hint "${AI_ENV[$1]%% *}")"
-       else printf 'not found · sign in to %s' "${AI_NAME[$1]}"; fi ;;
+    *) case $2 in
+         env:*) printf 'not found · %s' "$(g3_export_hint "${2#env:}")" ;;
+         auto) if [[ -n ${AI_ENV[$1]:-} ]]; then printf 'not found · %s' "$(g3_export_hint "${AI_ENV[$1]%% *}")"
+               else printf 'not found · sign in to %s' "${AI_NAME[$1]}"; fi ;;
+         *) printf 'not found · the config names %s' "$2" ;;
+       esac ;;
   esac
 }
 
 setup_write() { # sections-string providers-string interval
-  local id ref tmp
+  local id tmp
   mkdir -p "$G3_CONFIG_DIR"
   tmp=$(mktemp "$G3_CONFIG_DIR/.config.XXXXXX")
   {
     printf '# g3rm0n configuration — written by g3rm0n setup on %s\n' "$(date '+%Y-%m-%d %H:%M')"
     printf '# Safe to edit by hand. Credentials are referenced, never stored:\n'
-    printf '#   <provider>.credentials = file:<path>   (a login file another CLI keeps)\n'
+    printf '#   <provider>.credentials = auto          (look in the usual places every time)\n'
     printf '#   <provider>.credentials = env:<NAME>    (an API key exported in your shell)\n'
+    printf '#   <provider>.credentials = dotenv:<path> (an API key in a NAME=value file)\n'
+    printf '#   <provider>.credentials = file:<path>   (a login file another CLI keeps)\n'
     printf '#   <provider>.credentials = keychain:<service>   (a login in the macOS Keychain)\n\n'
     printf 'sections = %s\n' "$1"
     printf 'interval = %s\n' "$3"
     printf 'providers = %s\n' "${2:-none}"
     for id in $2; do
-      ref=$(ai_detect "$id")
-      if [[ -z $ref ]]; then
-        if [[ -n ${AI_ENV[$id]:-} ]]; then ref="env:${AI_ENV[$id]%% *}"; else ref="file:$(ai_default_file "$id")"; fi
-      fi
-      [[ $ref == file:* ]] && ref="file:$(g3_tilde "${ref#file:}")"
-      printf '%s.credentials = %s\n' "$id" "$ref"
+      printf '%s.credentials = %s\n' "$id" "$(setup_ref "$id")"
     done
     # keep settings setup doesn't manage (e.g. mouse = off), exactly as written
     if [[ -r $G3_CONFIG_FILE ]]; then
@@ -113,9 +135,10 @@ setup_show() {
   printf '\n%s\n' "${c_bold}Detected on this machine${c_off}"
   local id
   for id in "${G3_PROVIDERS[@]}"; do
-    printf '  %s %s\n' "$(ui_pad "${AI_NAME[$id]}" 12)" "${c_dim}$(setup_provider_note "$id")${c_off}"
+    printf '  %s %s\n' "$(ui_pad "${AI_NAME[$id]}" 12)" "${c_dim}$(setup_provider_note "$id" "${CFG[$id.credentials]:-auto}")${c_off}"
   done
-  printf '\n  %s\n' "${c_dim}API keys must be exported in the shell that starts g3rm0n: $(g3_export_hint NAME)${c_off}"
+  printf '\n  %s\n  %s\n' "${c_dim}An API key is found when it's exported in the shell that starts g3rm0n: $(g3_export_hint NAME)" \
+    "or kept as NAME=value in a file such as ~/.openrouter.env${c_off}"
   have curl && have jq || printf '\n  %s\n' "${c_yellow}AI panels need curl and jq${c_off}"
 }
 
@@ -130,9 +153,10 @@ setup_run() {
       return ;;
     --defaults)
       local id found=()
-      for id in "${G3_PROVIDERS[@]}"; do [[ -n $(ai_detect "$id") ]] && found+=("$id"); done
+      for id in "${G3_PROVIDERS[@]}"; do [[ -n $(setup_place "$id" "$(setup_ref "$id")") ]] && found+=("$id"); done
       setup_write "${G3_SECTIONS[*]}" "${found[*]}" 2
       printf 'Wrote %s\n' "$G3_CONFIG_FILE"
+      g3_config_load   # what follows describes the config just written
       setup_show
       return ;;
     "") ;;
@@ -154,13 +178,13 @@ setup_run() {
   if g3_has "${sections[*]}" ai-tokens || g3_has "${sections[*]}" ai-credits; then
     printf '\n%s\n' "${c_dim}AI providers: g3rm0n only references credentials that already exist here.${c_off}"
     items=()
-    local want=${CFG[providers]:-auto} default
+    local want=${CFG[providers]:-auto} default ref
     for id in "${G3_PROVIDERS[@]}"; do
       g3_has "${sections[*]}" "ai-${AI_KIND[$id]}" || continue
-      default=0
-      if [[ $want == auto ]]; then [[ -n $(ai_detect "$id") ]] && default=1
+      default=0 ref=$(setup_ref "$id")
+      if [[ $want == auto ]]; then [[ -n $(setup_place "$id" "$ref") ]] && default=1
       else g3_has "$want" "$id" && default=1; fi
-      items+=("$id|${AI_NAME[$id]}|$(setup_provider_note "$id")|$default")
+      items+=("$id|${AI_NAME[$id]}|$(setup_provider_note "$id" "$ref")|$default")
     done
     if (( ${#items[@]} )); then
       ui_checklist "AI providers" providers "${items[@]}" || { printf '\nCancelled — nothing changed.\n'; return 1; }
@@ -174,5 +198,5 @@ setup_run() {
 
   setup_write "${sections[*]}" "${providers[*]}" "$interval"
   printf '\n%s Saved %s\n' "${c_green}✓${c_off}" "$G3_CONFIG_FILE"
-  printf '  %s\n' "${c_dim}Run g3rm0n to open the dashboard. Keys were not read or stored.${c_off}"
+  printf '  %s\n' "${c_dim}Run g3rm0n to open the dashboard. Keys were not copied or stored.${c_off}"
 }

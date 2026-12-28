@@ -18,6 +18,18 @@ Format of an entry:
 
 ---
 
+## 2026-12-28 · setup · Setup knew only the credentials it had found itself
+- **What happened:** with `openrouter.credentials = env:MY_KEY` set by hand, the panel
+  worked, but `setup --show` said `not found` and `setup --defaults` wrote
+  `providers = none`. And once setup had written `env:OPENROUTER_API_KEY`, moving the
+  key to a file made the panel disappear without a message.
+- **Cause:** setup called `ai_detect` (the default places) where the dashboard calls
+  `ai_ref` (the config first), and it saved the result of a lookup as if it were the
+  user's choice.
+- **Lesson:** ask the same function the program uses, so setup and the dashboard can't
+  disagree. Save what the user decided, not what a lookup happened to return.
+- **Enforced by:** tests/smoke.sh (locations set by hand, a key that moves).
+
 ## 2026-12-25 · install · Homebrew blocked the Mac quick start
 - **What happened:** on macOS 27, Homebrew reported no bottles for bash and jq.
 - **Cause:** `brew install bash jq &&` stopped the installer from running, even

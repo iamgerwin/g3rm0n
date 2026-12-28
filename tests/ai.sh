@@ -21,6 +21,7 @@ contains() { grep -qF -- "$2" <<<"$1"; }
 lacks()    { ! grep -qF -- "$2" <<<"$1"; }
 near() { (( $1 >= $2 - 5 && $1 <= $2 + 5 )); }    # epoch within a few seconds
 not_due() { ! ai_stale "$1"; }
+unusable() { ! ai_ref_ready "$(ai_ref "$1")" "$1"; }
 fits() { local r; for r in "$@"; do (( $(ui_len "$r") <= 46 )) || return 1; done; }   # rows... -> all inside a panel
 
 # the modules are sourced here, so the character set g3rm0n sets for itself is set too
@@ -119,6 +120,70 @@ printf '429\n' >"$st"
 check "legacy status: a fresh 429 isn't retried"  not_due claude
 touch -t 202001010000 "$st"
 check "legacy status: an old one is"              ai_stale claude
+
+# ---- where an API key is found --------------------------------------------------------------
+# (fake keys; HOME and XDG_CONFIG_HOME are the temp folders set above)
+key_in() { printf '%b' "$1" >"$tmp/key.env"; ai_dotenv "$tmp/key.env" openrouter; }   # file text -> the key read
+check "key file: NAME=value"                      is "$(key_in 'OPENROUTER_API_KEY=k1\n')" k1
+check "key file: export NAME=value"               is "$(key_in 'export OPENROUTER_API_KEY=k1\n')" k1
+check "key file: double quotes"                   is "$(key_in 'OPENROUTER_API_KEY="k1"\n')" k1
+check "key file: single quotes, then a comment"   is "$(key_in "OPENROUTER_API_KEY='k1' # mine\n")" k1
+check "key file: spaces around ="                 is "$(key_in '  OPENROUTER_API_KEY = k1  \n')" k1
+check "key file: a comment after the value"       is "$(key_in 'OPENROUTER_API_KEY=k1 # mine\n')" k1
+check "key file: Windows line endings"            is "$(key_in 'A=1\r\nOPENROUTER_API_KEY=k1\r\n')" k1
+check "key file: a byte order mark"               is "$(key_in '\xef\xbb\xbfOPENROUTER_API_KEY=k1\n')" k1
+check "key file: no final newline"                is "$(key_in 'A=1\nOPENROUTER_API_KEY=k1')" k1
+check "key file: the last line wins"              is "$(key_in 'OPENROUTER_API_KEY=old\nOPENROUTER_API_KEY=new\n')" new
+check "key file: every character a token may hold" is "$(key_in 'OPENROUTER_API_KEY=sk-or_v1.A~b+c/d==\n')" 'sk-or_v1.A~b+c/d=='
+check "key file: a commented-out key is not set"  is "$(key_in '# OPENROUTER_API_KEY=k1\n')" ""
+check "key file: an empty key is not set"         is "$(key_in 'OPENROUTER_API_KEY=\n')" ""
+check "key file: other names are ignored"         is "$(key_in 'MY_OPENROUTER_API_KEY=x\nOPENROUTER_API_KEY_OLD=y\n')" ""
+check "key file: a command is not a key"          is "$(key_in "OPENROUTER_API_KEY=\$(touch $tmp/ran)\n")" ""
+check "key file: ... and never runs"              test ! -e "$tmp/ran"
+# shellcheck disable=SC2016  # a literal ${OTHER}
+check "key file: a variable is not a key"         is "$(key_in 'OPENROUTER_API_KEY=${OTHER}\n')" ""
+check "key file: a password manager reference is not a key" is "$(key_in 'OPENROUTER_API_KEY=op://vault/item/key\n')" ""
+check "key file: a value with spaces is not a key" is "$(key_in 'OPENROUTER_API_KEY="k1 x: y"\n')" ""
+printf 'Z_AI_API_KEY=k3\nGLM_API_KEY=k1\n' >"$tmp/key.env"
+check "key file: a provider's first name wins"    is "$(ai_dotenv "$tmp/key.env" zai)" k1
+check "key file: a folder or a missing file is no key" is "$(ai_dotenv "$tmp" openrouter)$(ai_dotenv "$tmp/none" openrouter)" ""
+if mkfifo "$tmp/pipe" 2>/dev/null; then
+  # shellcheck disable=SC2016  # expanded by the inner bash
+  check "key file: a named pipe is not waited for" with_timeout 5 bash -c 'for m in core ai; do source "$1/lib/$m.sh"; done; [[ -z $(ai_dotenv "$2" openrouter) ]]' _ "$root" "$tmp/pipe"
+fi
+
+put() { mkdir -p "$(dirname "$1")"; printf 'OPENROUTER_API_KEY=%s\n' "$2" >"$1"; }
+check "places: nowhere"                           is "$(ai_detect openrouter)" ""
+put "$HOME/.env" k4;                               check "places: ~/.env" is "$(ai_detect openrouter)" "dotenv:$HOME/.env"
+put "$HOME/.openrouter/.env" k3;                   check "places: ~/.<provider>/.env comes before it" is "$(ai_detect openrouter)" "dotenv:$HOME/.openrouter/.env"
+put "$HOME/.openrouter.env" k2;                    check "places: then ~/.<provider>.env" is "$(ai_detect openrouter)" "dotenv:$HOME/.openrouter.env"
+put "$XDG_CONFIG_HOME/openrouter/.env" "";         check "places: a file with an empty key is passed over" is "$(ai_detect openrouter)" "dotenv:$HOME/.openrouter.env"
+put "$XDG_CONFIG_HOME/openrouter/.env" k1;         check "places: then the XDG config folder" is "$(ai_detect openrouter)" "dotenv:$XDG_CONFIG_HOME/openrouter/.env"
+check "places: ~/.config without XDG_CONFIG_HOME" is "$(unset XDG_CONFIG_HOME; put "$HOME/.config/openrouter/.env" k1; ai_detect openrouter)" "dotenv:$HOME/.config/openrouter/.env"
+check "places: an exported key comes first"       is "$(OPENROUTER_API_KEY=k0 ai_detect openrouter)" "env:OPENROUTER_API_KEY"
+check "places: the key is read from there"        is "$(ai_secret openrouter)" k1
+check "places: other providers find nothing in it" is "$(ai_detect deepseek)" ""
+mkdir -p "$tmp/project"; put "$tmp/project/.env" kp; rm -rf "$XDG_CONFIG_HOME/openrouter" "$HOME/.config" "$HOME/.openrouter" "$HOME/.openrouter.env" "$HOME/.env"
+check "places: never the current folder"          is "$(cd "$tmp/project" && ai_detect openrouter)" ""
+
+CFG[openrouter.credentials]="dotenv:$tmp/project/.env"
+check "config: a named file is used"              is "$(ai_secret openrouter)" kp
+check "config: and usable"                        ai_ref_ready "$(ai_ref openrouter)" openrouter
+CFG[openrouter.credentials]="dotenv:$tmp/gone.env"; put "$HOME/.openrouter.env" k2
+check "config: a named place never falls back"    is "$(ai_secret openrouter)" ""
+check "config: and isn't usable"                  unusable openrouter
+CFG[openrouter.credentials]=auto
+check "config: auto looks in the usual places"    is "$(ai_secret openrouter)" k2
+
+put "$HOME/.openrouter.env" bad; ai_refresh openrouter; ai_panel openrouter; out=$(printf '%s\n' "${PANEL_BODY[@]}")
+check "rejected: the panel names the file"        contains "$out" "Key    rejected · check ~/.openrouter.env"
+check "rejected: drawn without subshells"         is "$(count_subshells ai_panel openrouter)" 0
+rm -f "$AI_DIR"/openrouter.*; AI_HINT_AT=()   # (two refreshes in one second look like one)
+put "$HOME/a/longer/folder/keys.env" bad
+CFG[openrouter.credentials]="dotenv:~/a/longer/folder/keys.env"; ai_refresh openrouter; ai_panel openrouter; out=$(printf '%s\n' "${PANEL_BODY[@]}")
+check "rejected: a long path points to setup"     contains "$out" "Key    rejected · see g3rm0n setup --show"
+check "rejected: and fits the panel"              fits "${PANEL_BODY[@]}"
+unset 'CFG[openrouter.credentials]'; rm -rf "$HOME/a" "$HOME/.openrouter.env" "$AI_DIR"/openrouter.*
 
 # ---- a window that reset while waiting -------------------------------------------------------
 printf 'pro\t13\t18000\t%d\t11\t604800\t%d\n' $(( EPOCHSECONDS - 600 )) $(( EPOCHSECONDS + 86400 )) >"$AI_DIR/claude.row"

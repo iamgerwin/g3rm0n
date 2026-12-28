@@ -188,6 +188,28 @@ staged and swapped in, for the current user only. What differs is Windows:
 
 `tests/install-windows.sh` checks all of this, on Windows runners in CI.
 
+## Credentials
+
+A provider's credential is a reference, resolved by `ai_ref` and read by `ai_secret`
+at request time. Nothing else in the program touches a secret.
+
+| Reference | Read by | Used for |
+|-----------|---------|----------|
+| `file:<path>` | `jq`, with the provider's path into the JSON | a CLI's login (Claude, Codex) |
+| `keychain:<service>` | `plat_keychain_read`, then `jq` for a CLI's login | the same on macOS, or a plain API key |
+| `env:<VARIABLE>` | the shell | an API key |
+| `dotenv:<path>` | `ai_dotenv`, a line parser that never runs the file | an API key |
+| `auto` (default) | `ai_detect`, which finds one of the above | everything |
+
+For an API key, `ai_detect` tries the variables in `AI_ENV`, then the files in
+`AI_DOTENV`, and the first usable key wins. Both are data: a new place is one entry,
+and `tests/docs.sh` checks that the README lists it. The lookup runs at start-up (which
+panels exist), at each refresh (so a key can move) and once per refresh for the hint of
+a rejected key (`ai_hint_r`), never per frame.
+
+A reference in the config is used as it is, with no fallback. `setup` writes `auto` for
+API keys and keeps a reference that works (`setup_ref`).
+
 ## AI refresh policy
 
 Each provider's usage is fetched in the background by `ai_refresh` and cached as one

@@ -15,7 +15,8 @@ A provider takes a few small edits in `lib/ai.sh` and one line in `lib/core.sh`.
 - `lib/ai.sh`: add the id to `AI_NAME` (display name) and `AI_KIND`.
 - Say where the credential lives:
   - a login file another CLI keeps → add a case to `ai_default_file`;
-  - an API key in the environment → add `AI_ENV[<id>]="PRIMARY_VAR ALT_VAR"`;
+  - an API key → add `AI_ENV[<id>]="PRIMARY_VAR ALT_VAR"`. It is then found in the
+    environment and in the `NAME=value` files of `AI_DOTENV` (`~/.<id>.env` and so on);
   - a CLI that keeps its login in the OS credential store on some platform (as
     Claude Code does on macOS) → add `AI_KEYCHAIN[<id>]="<service name>"` as well.
 
@@ -23,7 +24,8 @@ A provider takes a few small edits in `lib/ai.sh` and one line in `lib/core.sh`.
 
 It must:
 
-1. Read the secret with `ai_secret <id> [jq-path]`. If it's empty, set `AI_CODE=nologin` and return.
+1. Read the secret with `ai_secret <id> [jq-path]` (the path is for a CLI's JSON login;
+   leave it out for an API key). If it's empty, set `AI_CODE=nologin` and return.
 2. Call `ai_get <url> "<header lines>"` exactly once per endpoint you need. Read-only
    endpoints only (see [Security & privacy](03-security-privacy.md)).
 3. Leave `AI_CODE` at the HTTP status. If the API reports errors inside a 200 body,
@@ -41,8 +43,9 @@ window has started.
 
 ## 4. Write `ai_hint_<id>`
 
-Print a few words telling the user how to fix a missing or rejected credential,
-such as `run codex login` or `check DEEPSEEK_API_KEY`.
+Print a few words telling the user how to fix a missing or rejected credential, such
+as `run codex login`. For an API key, call `ai_hint_key <id>`: it names the variable or
+the file in use (`check DEEPSEEK_API_KEY`, `check ~/.deepseek.env`).
 
 ## 5. Nothing to wire up
 

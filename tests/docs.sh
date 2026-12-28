@@ -101,6 +101,11 @@ for id in "${G3_PROVIDERS[@]}"; do
   for var in ${AI_ENV[$id]:-}; do check "credential variable $var missing from README.md" in_file README.md "$var"; done
 done
 
+for f in "${AI_DOTENV[@]}"; do   # "{config}/{id}/.env" -> "~/.config/<provider>/.env"
+  f=${f//'{id}'/<provider>} f=${f//'{home}'/\~} f=${f//'{config}'/\~/.config}
+  check "key file $f (AI_DOTENV) missing from the README list of places" grep -qF -- "| \`$f\` |" README.md
+done
+
 for k in "${KEYMAP_HELP[@]}"; do
   check "key '${k%%|*}' (KEYMAP_HELP) missing from the README keys table" grep -qF -- "| \`${k%%|*}\`" README.md
 done

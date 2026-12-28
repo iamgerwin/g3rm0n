@@ -55,7 +55,7 @@ check only moves the failure to the pull request.
 - **Surface area:** every section, every option in `g3rm0n help`, and every
   `g3rm0n setup` option appears in `README.md` and in the bash, fish and zsh
   completions. Every provider has a row in the README providers table, and every
-  credential variable it reads is named in the README.
+  credential variable it reads, and every file it looks for a key in, is named in the README.
 - **Project docs:** every rule file is linked from `rules/README.md`; every
   `tests/*.sh` suite runs in CI and is listed in [testing](06-testing.md);
   `AGENTS.md` points to `rules/` and names the check; `CLAUDE.md` imports `AGENTS.md`.

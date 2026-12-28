@@ -69,8 +69,29 @@ cfg=$XDG_CONFIG_HOME/g3rm0n/config
 check "setup --defaults writes config" test -f "$cfg"
 if has_file_modes; then check "config is mode 600" test "$(file_mode "$cfg")" = 600
 else printf '  skip  config is mode 600: no permission bits on this system\n'; fi
-check "config references, never stores" bash -c "grep -q 'zai.credentials = env:GLM_API_KEY' '$cfg' && ! grep -q '= test' '$cfg'"
+check "config references, never stores" bash -c "grep -qx 'zai.credentials = auto' '$cfg' && ! grep -q '= test' '$cfg'"
 check "config lists detected providers" bash -c "grep -q '^providers = claude codex zai deepseek openrouter' '$cfg'"
+
+# API keys kept in a file, and credential locations set by hand
+bare() { env -u GLM_API_KEY -u DEEPSEEK_API_KEY -u OPENROUTER_API_KEY "$@"; }   # nothing exported
+printf 'export OPENROUTER_API_KEY="fake-key"\n' >"$HOME/.openrouter.env"
+rm -rf "$XDG_CACHE_HOME"
+out=$(bare "$g3" --once -s ai-credits 2>&1)
+check "a key that moved to a file is still found" contains "$out" "\$8.20 left of \$25.00"
+out=$(bare "$g3" setup --show 2>&1)
+check "setup --show names the file"               contains "$out" "found · ~/.openrouter.env"
+check "the key is never printed or cached"        bash -c "! grep -q fake-key <<<\"\$1\" && ! grep -rq fake-key '$XDG_CACHE_HOME'" _ "$out"
+rm "$HOME/.openrouter.env"
+printf 'providers = openrouter\nopenrouter.credentials = env:MY_KEY\n' >"$cfg"
+out=$(MY_KEY=fake-key bare "$g3" setup --show 2>&1)
+check "setup --show finds a location set by hand" contains "$out" "found · \$MY_KEY"
+MY_KEY=fake-key bare "$g3" setup --defaults >/dev/null 2>&1
+check "setup keeps a location set by hand"        bash -c "grep -qx 'openrouter.credentials = env:MY_KEY' '$cfg' && grep -q '^providers = .*openrouter' '$cfg'"
+printf 'openrouter.credentials = dotenv:~/gone.env\n' >"$cfg"
+out=$(bare "$g3" setup --show 2>&1)
+check "setup --show says which location is missing" contains "$out" "not found · the config names dotenv:~/gone.env"
+OPENROUTER_API_KEY=fake-key "$g3" setup --defaults >/dev/null 2>&1
+check "setup replaces a location that is gone"    grep -qx 'openrouter.credentials = auto' "$cfg"
 
 printf 'sections = cpu\ninterval = 3\n' >"$cfg"
 out=$("$g3" --once 2>&1)

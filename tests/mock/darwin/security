@@ -5,6 +5,7 @@
 svc="" want_secret=0
 shift
 while (( $# )); do case $1 in -s) svc=$2; shift ;; -w) want_secret=1 ;; esac; shift; done
+if [[ $svc == plain-key ]]; then (( want_secret )) && echo test; exit 0; fi   # an API key, not a JSON login
 if [[ $svc != "Claude Code-credentials" || ${G3_MOCK_KEYCHAIN:-} == empty ]]; then
   echo "security: SecKeychainSearchCopyNext: The specified item could not be found in the keychain." >&2
   exit 44
