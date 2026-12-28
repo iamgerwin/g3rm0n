@@ -83,16 +83,22 @@ setup_place() { # id reference -> the place it stands for ("auto" is looked up),
 }
 
 setup_provider_note() { # id reference -> where its credential was found, or how to provide one
-  local ref; ref=$(setup_place "$1" "$2")
+  local ref named=$2; ref=$(setup_place "$1" "$2")
+  # the place the provider's own CLI keeps its login is filled by signing in, also when
+  # setup wrote it to the config: only another place is one the user named
+  case $named in
+    file:*) [[ $(g3_expand "${named#file:}") == "$(ai_default_file "$1")" ]] && named=auto ;;
+    keychain:*) [[ ${named#keychain:} == "${AI_KEYCHAIN[$1]:-}" ]] && named=auto ;;
+  esac
   case $ref in
     file:*|dotenv:*) printf 'found · %s' "$(g3_tilde "$(g3_expand "${ref#*:}")")" ;;
     keychain:*) printf 'found · macOS Keychain' ;;
     env:*)  printf 'found · %s%s' '$' "${ref#env:}" ;;
-    *) case $2 in
-         env:*) printf 'not found · %s' "$(g3_export_hint "${2#env:}")" ;;
+    *) case $named in
+         env:*) printf 'not found · %s' "$(g3_export_hint "${named#env:}")" ;;
          auto) if [[ -n ${AI_ENV[$1]:-} ]]; then printf 'not found · %s' "$(g3_export_hint "${AI_ENV[$1]%% *}")"
                else printf 'not found · sign in to %s' "${AI_NAME[$1]}"; fi ;;
-         *) printf 'not found · the config names %s' "$2" ;;
+         *) printf 'not found · the config names %s' "$named" ;;
        esac ;;
   esac
 }
