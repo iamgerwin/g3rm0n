@@ -28,7 +28,8 @@ fits() { local r; for r in "$@"; do (( $(ui_len "$r") <= 46 )) || return 1; done
 [[ ${LC_ALL:-${LC_CTYPE:-${LANG:-}}} == *[Uu][Tt][Ff]* ]] || export LC_CTYPE=C.UTF-8
 export HOME=$tmp/home XDG_CONFIG_HOME=$tmp/config XDG_CACHE_HOME=$tmp/cache XDG_STATE_HOME=$tmp/state
 export PATH="$root/tests/mock:$PATH" NO_COLOR=1 COLUMNS=100 G3_MOCK_LOG=$tmp/requests
-unset CLAUDE_CONFIG_DIR CODEX_HOME GLM_API_KEY ZAI_API_KEY Z_AI_API_KEY DEEPSEEK_API_KEY OPENROUTER_API_KEY
+unset CLAUDE_CONFIG_DIR CODEX_HOME GLM_API_KEY ZAI_API_KEY Z_AI_API_KEY DEEPSEEK_API_KEY OPENROUTER_API_KEY \
+  ELEVENLABS_API_KEY ELEVEN_API_KEY
 mkdir -p "$HOME/.claude"
 login() { printf '{"claudeAiOauth":{"accessToken":"%s","subscriptionType":"pro"}}' "$1" >"$HOME/.claude/.credentials.json"; }
 calls() { grep -c "${1:-}" "$G3_MOCK_LOG" 2>/dev/null || echo 0; }
@@ -43,6 +44,7 @@ st=$AI_DIR/claude.status
 
 # ---- how often ------------------------------------------------------------------------
 check "interval: Claude waits 5 minutes by default" is "$(ai_ttl claude)" 300
+check "interval: ElevenLabs too"                  is "$(ai_ttl elevenlabs)" 300
 check "interval: others every minute"            is "$(ai_ttl codex)" 60
 CFG[claude.refresh]=900; check "interval: <provider>.refresh in the config" is "$(ai_ttl claude)" 900
 CFG[claude.refresh]=10;  check "interval: never below one minute"         is "$(ai_ttl claude)" 60
@@ -223,6 +225,81 @@ ai_panel openrouter; out=$(printf '%s\n' "${PANEL_BODY[@]}")
 check "credits offline: numbers kept"             contains "$out" "\$8.20 left of \$25.00"
 check "credits offline: last row says so"         bash -c "tail -n1 <<<\"\$1\" | grep -q '^Status .* ago · offline'" _ "$out"
 unset OPENROUTER_API_KEY
+
+# ---- whole numbers: exact and short -------------------------------------------------------------
+check "count: exact, with separators"             is "$(g3_count 0) $(g3_count 999) $(g3_count 1000) $(g3_count 12101) $(g3_count 1234567)" "0 999 1,000 12,101 1,234,567"
+check "count: short, exact below 10,000"          is "$(g3_count_short 0) $(g3_count_short 9999)" "0 9,999"
+check "count: short, three digits"                is "$(g3_count_short 10000) $(g3_count_short 12100) $(g3_count_short 121000) $(g3_count_short 5400000) $(g3_count_short 18000000)" "10K 12.1K 121K 5.40M 18M"
+check "count: short, never rounded up"            is "$(g3_count_short 108899) $(g3_count_short 1229999) $(g3_count_short 999999) $(g3_count_short 10099)" "108K 1.22M 999K 10K"
+check "count: short, zeros after the point kept"  is "$(g3_count_short 1050000) $(g3_count_short 1000000000)" "1.05M 1B"
+
+# ---- ElevenLabs: a plan's credits, which reset ----------------------------------------------------
+el() { # key -> refresh and draw the panel: PANEL_BODY, PANEL_SUM, out
+  export ELEVENLABS_API_KEY=$1; rm -f "$AI_DIR"/elevenlabs.*; AI_HINT_AT=()
+  ai_refresh elevenlabs; ai_panel elevenlabs; out=$(printf '%s\n' "${PANEL_BODY[@]}")
+}
+el_row() { # response body -> "code row", the way ai_refresh would keep it
+  # shellcheck disable=SC2317  # called by ai_fetch_elevenlabs
+  ( body=$1 AI_ROW=""; ai_get() { AI_CODE=200 AI_BODY=$body; }
+    ai_fetch_elevenlabs; printf '%s %s' "$AI_CODE" "$AI_ROW" )
+}
+el fake-key
+check "elevenlabs: credits left"                  contains "$out" "10% · 108K left of 121K"
+check "elevenlabs: credits used, and the reset"   contains "$out" "Usage  12,101 used · resets in 12d 4h"
+check "elevenlabs: plan"                          contains "$out" "Plan   creator"
+check "elevenlabs: folded summary"                is "$PANEL_SUM" "108K left"
+check "elevenlabs: every row fits the panel"      fits "${PANEL_BODY[@]}"
+check "elevenlabs: drawn without subshells"       is "$(count_subshells ai_panel elevenlabs)" 0
+el bad
+check "elevenlabs: a wrong key"                   contains "$out" "Key    rejected · check ELEVENLABS_API_KEY"
+check "elevenlabs: ... fits the panel"            fits "${PANEL_BODY[@]}"
+for k in noscope noscope403; do
+  el $k
+  check "elevenlabs: a key without the permission ($k)" is "$out" "Key    no access · allow User: Read on the key"
+  check "elevenlabs: ... fits, and folds ($k)"    is "$PANEL_SUM" "no access"
+done
+check "elevenlabs: ... fits the panel"            fits "${PANEL_BODY[@]}"
+el ratelimited
+check "elevenlabs: rate limited"                  contains "$out" "rate limited"
+el fake-key; printf '000 %d 0\n' $(( EPOCHSECONDS + 60 )) >"$AI_DIR/elevenlabs.status"
+ai_panel elevenlabs; out=$(printf '%s\n' "${PANEL_BODY[@]}")
+check "elevenlabs: offline keeps the numbers"     contains "$out" "108K left of 121K"
+check "elevenlabs: ... and says so"               contains "$out" "ago · offline"
+unset ELEVENLABS_API_KEY; export ELEVEN_API_KEY=fake-key
+check "elevenlabs: the second variable name works" is "$(ai_ref elevenlabs)" "env:ELEVEN_API_KEY"
+unset ELEVEN_API_KEY; rm -f "$AI_DIR"/elevenlabs.*; ai_refresh elevenlabs; ai_panel elevenlabs; out=$(printf '%s\n' "${PANEL_BODY[@]}")
+check "elevenlabs: a key that disappeared"        contains "$out" "Key    missing · check ELEVENLABS_API_KEY"
+
+export ELEVENLABS_API_KEY=fake-key; t=$'\t'
+usage() { printf '"character_count":%s,"character_limit":%s' "$1" "$2"; }
+check "elevenlabs: no reset reported"             is "$(el_row "{\"tier\":\"free\",$(usage 1000 10000),\"status\":\"free\",\"next_character_count_reset_unix\":null}")" \
+  "200 credits${t}9000${t}10000${t}-${t}-${t}-${t}Plan${t}free${t}0"
+check "elevenlabs: a dated internal plan name, past due" is "$(el_row "{\"tier\":\"scale_2024_08_10\",$(usage 5 10),\"status\":\"past_due\",\"next_character_count_reset_unix\":1738356858}")" \
+  "200 credits${t}5${t}10${t}-${t}-${t}-${t}Plan${t}scale · past due${t}1738356858"
+check "elevenlabs: over the limit, with its cost" is "$(el_row "{\"tier\":\"creator\",$(usage 130500 121000),\"current_overage\":{\"amount\":\"1.2\",\"currency\":\"usd\"},\"status\":\"active\"}")" \
+  "200 credits${t}-9500${t}121000${t}-${t}-${t}-${t}Plan${t}creator · overage \$1.20${t}0"
+check "elevenlabs: a cost in another currency"    contains "$(el_row "{\"tier\":\"pro\",$(usage 2 1),\"current_overage\":{\"amount\":\"12.05\",\"currency\":\"eur\"}}")" "pro · overage 12.05 EUR"
+check "elevenlabs: counts missing from the answer" is "$(el_row '{"tier":"free"}')" "bad "
+check "elevenlabs: an answer that isn't JSON"     is "$(el_row '<html>')" "bad "
+
+draw() { # row -> the panel for that cached row
+  printf '%b\n' "$1" >"$AI_DIR/elevenlabs.row"; printf '200 %d 0\n' $(( EPOCHSECONDS + 60 )) >"$AI_DIR/elevenlabs.status"
+  AI_SEEN=() AI_ROW_AT=(); ai_panel elevenlabs; out=$(printf '%s\n' "${PANEL_BODY[@]}")
+}
+draw "credits\t-9500\t121000\t-\t-\t-\tPlan\tcreator · overage \$1.20\t0"
+check "elevenlabs panel: over the limit, none left" contains "$out" "107% · 0 left of 121K"
+check "elevenlabs panel: ... and the real use"    contains "$out" "Usage  130,500 used"
+check "elevenlabs panel: no reset, none shown"    lacks "$out" "reset"
+draw "credits\t0\t0\t-\t-\t-\tPlan\tfree · disabled\t0"
+check "elevenlabs panel: a plan without credits"  contains "$out" "Left   0 · plan credits"
+draw "credits\t9000\t10000\t-\t-\t-\tPlan\tfree\t$(( EPOCHSECONDS - 630 ))"
+check "elevenlabs panel: past the reset, the old numbers stay" contains "$out" "9,000 left of 10K"
+check "elevenlabs panel: ... marked"              contains "$out" "1,000 used · reset 10m ago"
+draw "credits\t12200000\t18000000\t-\t-\t-\tPlan\tgrowing business · payment incomplete\t$(( EPOCHSECONDS + 2591990 ))"
+check "elevenlabs panel: the largest plan fits"   fits "${PANEL_BODY[@]}"
+draw "credits\t100000001\t999999999\t-\t-\t-\tPlan\tenterprise\t$(( EPOCHSECONDS + 2591990 ))"
+check "elevenlabs panel: a very large one too"    fits "${PANEL_BODY[@]}"
+unset ELEVENLABS_API_KEY; rm -f "$AI_DIR"/elevenlabs.*
 
 # ---- end to end: back-to-back runs share one call ------------------------------------------------
 rm -rf "$XDG_CACHE_HOME"; : >"$G3_MOCK_LOG"

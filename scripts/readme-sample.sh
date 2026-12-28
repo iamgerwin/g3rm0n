@@ -52,9 +52,10 @@ draw() { # full|folded -> the screen on stdout
     printf "lite\t64\t18000\t%d\t10\tTools\t%d\n" $(( t + 3480 )) $(( t + 860400 )) >"$AI_DIR/zai.row"
     printf "CNY\t110.00\t-\t-\t-\t-\tSplit\ttopped up ¥100.00 · granted ¥10.00\n" >"$AI_DIR/deepseek.row"
     printf "USD\t8.2\t25\t0.42\t3.1\t12.5\tKey\tno spend cap\n" >"$AI_DIR/openrouter.row"
-    for id in claude codex zai deepseek openrouter; do printf "200 %d 0\n" $(( t + 600 )) >"$AI_DIR/$id.status"; done
+    printf "credits\t108899\t121000\t-\t-\t-\tPlan\tcreator\t%d\n" $(( t + 1051200 )) >"$AI_DIR/elevenlabs.row"
+    for id in claude codex zai deepseek openrouter elevenlabs; do printf "200 %d 0\n" $(( t + 600 )) >"$AI_DIR/$id.status"; done
 
-    AI_IDS=(claude codex zai deepseek openrouter)
+    AI_IDS=(claude codex zai deepseek openrouter elevenlabs)
     dash_register
     panel_render_all
     FOLD=()

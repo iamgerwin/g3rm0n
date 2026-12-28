@@ -5,9 +5,10 @@
 #   tokens   subscription windows that reset (Claude, Codex, Z.ai)
 #            row: plan \t pct1 \t window1 \t reset1_epoch \t pct2 \t window2 \t reset2_epoch
 #            (window = seconds, or a literal label such as "Tools")
-#   credits  prepaid balance that runs down (DeepSeek, OpenRouter)
-#            row: currency \t left \t total \t spent_day \t spent_week \t spent_month \t label \t detail
-#            ("-" = not reported by that API)
+#   credits  credit that runs down: a prepaid balance (DeepSeek, OpenRouter) or a plan's
+#            allowance (ElevenLabs)
+#            row: currency \t left \t total \t spent_day \t spent_week \t spent_month \t label \t detail [\t reset_epoch]
+#            (currency "credits" = whole credits, not money; "-" = not reported by that API)
 #
 # Credentials are referenced, never copied. A reference says where one already lives:
 #   file:<path>         the login a provider's own CLI keeps (JSON)
@@ -25,12 +26,16 @@ AI_TTL=60            # default seconds between API calls per provider; frames re
 AI_BACKOFF_MAX=3600  # longest wait after repeated rate limits (a Retry-After may ask for more)
 # Providers whose usage endpoint is strict get a longer default. Claude's limits move
 # slowly (5-hour and weekly windows), and its endpoint rate-limits frequent callers.
-declare -gA AI_REFRESH=([claude]=300)
+# ElevenLabs counts usage with a delay, so asking more often shows nothing new.
+declare -gA AI_REFRESH=([claude]=300 [elevenlabs]=300)
 AI_DIR="$G3_CACHE_DIR/ai"
 
-declare -gA AI_NAME=([claude]="Claude" [codex]="Codex" [zai]="Z.ai" [deepseek]="DeepSeek" [openrouter]="OpenRouter")
-declare -gA AI_KIND=([claude]=tokens [codex]=tokens [zai]=tokens [deepseek]=credits [openrouter]=credits)
-declare -gA AI_ENV=([zai]="GLM_API_KEY ZAI_API_KEY Z_AI_API_KEY" [deepseek]="DEEPSEEK_API_KEY" [openrouter]="OPENROUTER_API_KEY")
+declare -gA AI_NAME=([claude]="Claude" [codex]="Codex" [zai]="Z.ai" [deepseek]="DeepSeek" [openrouter]="OpenRouter" [elevenlabs]="ElevenLabs")
+declare -gA AI_KIND=([claude]=tokens [codex]=tokens [zai]=tokens [deepseek]=credits [openrouter]=credits [elevenlabs]=credits)
+declare -gA AI_ENV=([zai]="GLM_API_KEY ZAI_API_KEY Z_AI_API_KEY" [deepseek]="DEEPSEEK_API_KEY" [openrouter]="OPENROUTER_API_KEY"
+  [elevenlabs]="ELEVENLABS_API_KEY ELEVEN_API_KEY")
+# the permission a restricted key needs, as the provider's own key page names it
+declare -gA AI_SCOPE=([elevenlabs]="User: Read")
 # NAME=value files an API key may be kept in, most specific first, after the exported
 # variable. Never the current folder: what is shown can't depend on where g3rm0n started.
 AI_DOTENV=("{config}/{id}/.env" "{home}/.{id}.env" "{home}/.{id}/.env" "{home}/.env")
@@ -280,6 +285,35 @@ ai_fetch_openrouter() {
 }
 ai_hint_openrouter() { ai_hint_key openrouter; }
 
+# ElevenLabs: the plan's credits for this period, and when they reset. /v1/user has the same
+# numbers, but also the name, email and user id, so it is not asked.
+ai_fetch_elevenlabs() {
+  local key; key=$(ai_secret elevenlabs)
+  [[ -n $key ]] || { AI_CODE=nologin; return; }
+  ai_get https://api.elevenlabs.io/v1/user/subscription "xi-api-key: $key"
+  if [[ $AI_CODE == 401 || $AI_CODE == 403 ]]; then
+    # a restricted key gets the same 401 as a wrong one: only the body tells them apart
+    jq -e '[.detail.status?, .detail.code?] | any(. == "missing_permissions" or . == "insufficient_permissions")' \
+      <<<"$AI_BODY" >/dev/null 2>&1 && AI_CODE=noscope
+    return
+  fi
+  [[ $AI_CODE == 200 ]] || return
+  # tier can be an internal name ("scale_2024_08_10"); at most one note fits beside it
+  AI_ROW=$(jq -r 'select((.character_count | type) == "number" and (.character_limit | type) == "number")
+      | (.current_overage.currency? // "usd" | ascii_upcase) as $cur
+      | (((.current_overage.amount? // 0 | tonumber?) // 0) * 100 | round) as $over
+      | ("\($over / 100 | floor).\($over % 100 + 100 | tostring | .[1:])") as $amount
+      | (if $over > 0 then "overage " + (if $cur == "USD" then "$" + $amount else $amount + " " + $cur end)
+         else {"past_due": "past due", "incomplete": "payment incomplete", "free_disabled": "disabled",
+               "trialing": "trial"}[.status // ""] end) as $note
+      | (.tier // "?" | tostring | sub("_[0-9]{4}_[0-9]{2}_[0-9]{2}$"; "") | gsub("_"; " ") | .[0:16]) as $plan
+      | ["credits", (.character_limit - .character_count | floor), (.character_limit | floor), "-", "-", "-", "Plan",
+         $plan + (if $note then " · " + $note else "" end),
+         (.next_character_count_reset_unix | if type == "number" then floor else 0 end)] | @tsv' <<<"$AI_BODY" 2>/dev/null)
+  [[ -n $AI_ROW ]] || AI_CODE=bad
+}
+ai_hint_elevenlabs() { ai_hint_key elevenlabs; }
+
 # ---- cache + background refresh ----------------------------------------------
 
 ai_ttl_r() { # id -> REPLY: seconds between calls: config <id>.refresh, else AI_REFRESH, else AI_TTL (60 at least)
@@ -360,8 +394,9 @@ ai_win_label_r() { # seconds -> REPLY: "5h" / "Week" / "30d"; a non-number is al
 }
 ai_win_label() { ai_win_label_r "$1"; printf '%s' "$REPLY"; }
 
-ai_money_r() { # currency amount -> REPLY: "$8.20" / "¥12.34" / "12.34 EUR"; "-" passes through
+ai_money_r() { # currency amount -> REPLY: "$8.20" / "¥12.34" / "12.34 EUR" / "108K" (credits); "-" passes through
   [[ -z $2 || $2 == - ]] && { REPLY=-; return; }
+  [[ $1 == credits ]] && { g3_count_short_r "$(( $2 > 0 ? $2 : 0 ))"; return; }   # over the limit: none left
   local n; printf -v n '%.2f' "$2" 2>/dev/null || n=$2
   case $1 in USD) REPLY="\$$n" ;; CNY) REPLY="¥$n" ;; *) REPLY="$n $1" ;; esac
 }
@@ -446,6 +481,8 @@ ai_panel() {
     nologin) ai_hint_r "$id" "$rest"
              panel_row "$what" "${c_dim}missing · ${REPLY}${c_off}"
              PANEL_SUM="${what,,} missing" ;;
+    noscope) panel_row "$what" "${c_yellow}no access${c_off} ${c_dim}· allow ${AI_SCOPE[$id]} on the key${c_off}"
+             PANEL_SUM="${c_yellow}no access${c_off}" ;;
   esac
   if [[ ! -r $AI_DIR/$id.row ]]; then
     case $code in
@@ -453,7 +490,7 @@ ai_panel() {
       429) g3_ago_r "$wait"
            panel_row Status "${c_yellow}rate limited${c_off} ${c_dim}· retrying in $REPLY${c_off}"
            PANEL_SUM="${c_yellow}rate limited${c_off}" ;;
-      401|403|nologin) ;;
+      401|403|nologin|noscope) ;;
       *) PANEL_BODY+=("${c_dim}fetching usage…${c_off}"); PANEL_SUM="fetching…" ;;
     esac
     return
@@ -488,8 +525,8 @@ ai_body_tokens() { # appends to PANEL_BODY: both windows, then headroom in the s
 }
 
 ai_body_credits() { # appends to PANEL_BODY: balance, spend, provider detail
-  local cur left total day week month label detail pct bar p m_left m
-  IFS=$'\t' read -r cur left total day week month label detail <"$AI_DIR/$1.row"
+  local cur left total day week month label detail reset pct bar p m_left m
+  IFS=$'\t' read -r cur left total day week month label detail reset <"$AI_DIR/$1.row"
   ai_money_r "$cur" "$left"; m_left=$REPLY
   ai_spent_r "$1" "$left" "$total"; pct=$REPLY
   if [[ -n $pct ]]; then
@@ -498,9 +535,17 @@ ai_body_credits() { # appends to PANEL_BODY: balance, spend, provider detail
     ai_money_r "$cur" "$total"
     panel_row Spent "$bar $p ${c_dim}·${c_off} ${c_bold}$m_left${c_off}${c_dim} left of $REPLY${c_off}"
   else
-    panel_row Left "${c_bold}$m_left${c_off} ${c_dim}· prepaid balance${c_off}"
+    m="prepaid balance"; [[ $cur == credits ]] && m="plan credits"
+    panel_row Left "${c_bold}$m_left${c_off} ${c_dim}· ${m}${c_off}"
   fi
-  if [[ $day == - && $week == - && $month == - ]]; then
+  if [[ $cur == credits ]]; then
+    g3_count_r $(( total - left )); m="$REPLY ${c_dim}used"
+    # after the reset the old numbers stay until the next reading: unused credits may
+    # carry over, so the new allowance can't be guessed
+    if (( ${reset:-0} > EPOCHSECONDS )); then g3_duration_r $(( reset - EPOCHSECONDS )); m+=" · resets in $REPLY"
+    elif (( ${reset:-0} > 0 )); then g3_ago_r $(( EPOCHSECONDS - reset )); m+=" · reset $REPLY ago"; fi
+    panel_row Usage "$m${c_off}"
+  elif [[ $day == - && $week == - && $month == - ]]; then
     panel_row Usage "${c_dim}not reported by this API${c_off}"
   else
     ai_money_r "$cur" "$day"; m=$REPLY

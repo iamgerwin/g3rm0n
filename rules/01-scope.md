@@ -6,7 +6,8 @@ the AI services its owner uses. That is the whole product.
 ## In scope
 
 - Showing live system state: CPU, memory, disk, power and thermals, processes, network.
-- Showing AI usage: subscription limits (**AI Tokens**) and prepaid API balances (**AI Credits**).
+- Showing AI usage: subscription limits (**AI Tokens**) and API credits left, from a
+  prepaid balance or a plan's allowance (**AI Credits**).
 - Choosing what is shown (`g3rm0n setup`, the config file, command-line flags).
 - Installing, updating and uninstalling g3rm0n itself for the current user. The
   Windows installer may also install what g3rm0n needs to run there (Git for Windows,

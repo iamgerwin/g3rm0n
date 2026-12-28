@@ -31,9 +31,10 @@ g3rm0n sits next to credentials for paid services. These rules are not optional.
   command-line arguments, which any local user can read in `ps`. The mock `curl` in the
   tests refuses a request that does.
 - Make read-only `GET` requests to usage and balance endpoints only. Never call
-  endpoints that change an account, spend money or refresh/rotate a token.
+  endpoints that change an account, spend money or refresh/rotate a token. When two
+  endpoints have the numbers, use the one that returns less about the person.
 - Respect rate limits. A provider is called at most once per `ai_ttl` (60 s, or longer
-  for strict endpoints in `AI_REFRESH`: Claude 300 s), by one g3rm0n at a time (the
+  for the providers in `AI_REFRESH`: Claude and ElevenLabs 300 s), by one g3rm0n at a time (the
   `<id>.lock` in the cache). After an HTTP 429, wait for `Retry-After` or back off
   exponentially (`ai_backoff`, up to an hour); the next attempt is shared through
   `<id>.status`, so every running copy waits together.
