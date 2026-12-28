@@ -18,6 +18,16 @@ Format of an entry:
 
 ---
 
+## 2026-12-28 · AI · A plan said a CLI had no saved login, but it has one
+- **What happened:** the plan for the ElevenLabs panel said its CLI keeps no login, so
+  there was nothing to look for. `elevenlabs auth login` does save one, in the system
+  credential store or in a file.
+- **Cause:** only the CLI's README was read. Its docs page and its source say more.
+- **Lesson:** before writing that a provider doesn't have something, check its docs and
+  its source, and say which one was read. (That login is an expiring sign-in g3rm0n may
+  not refresh, so the panel uses an API key.)
+- **Enforced by:** review only.
+
 ## 2026-12-28 · setup · Setup knew only the credentials it had found itself
 - **What happened:** with `openrouter.credentials = env:MY_KEY` set by hand, the panel
   worked, but `setup --show` said `not found` and `setup --defaults` wrote

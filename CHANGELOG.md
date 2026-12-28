@@ -8,10 +8,17 @@ All notable changes to g3rm0n are documented here. The format follows
 
 ### Added
 
+- **ElevenLabs in AI Credits.** The panel shows the plan credits left and used, when they
+  reset, and your plan: `10% · 108K left of 121K`, `12,101 used · resets in 12d 4h`. It
+  needs an API key with the **User: Read** permission (`ELEVENLABS_API_KEY` or
+  `ELEVEN_API_KEY`), and asks every 5 minutes. A key without that permission says
+  `no access` instead of `rejected`. If you have run `g3rm0n setup` before, run it again
+  or add `elevenlabs` to `providers`.
 - **API keys are found in files too.** If a key isn't exported, g3rm0n looks for it in
-  `~/.config/<provider>/.env`, `~/.<provider>.env`, `~/.<provider>/.env` and `~/.env`,
-  in that order. This works for every provider that uses an API key. The files are read,
-  never run, and `g3rm0n setup --show` names the one in use.
+  `~/.config/<provider>/.env`, `~/.<provider>.env` (such as `~/.elevenlabs.env`),
+  `~/.<provider>/.env` and `~/.env`, in that order. This works for every provider that
+  uses an API key. The files are read, never run, and `g3rm0n setup --show` names the
+  one in use.
 - `<provider>.credentials` in the config accepts `auto` (look in the usual places every
   time) and `dotenv:<path>` (a `NAME=value` file of your choice).
 

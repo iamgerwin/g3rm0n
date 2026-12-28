@@ -6,8 +6,8 @@ A provider takes a few small edits in `lib/ai.sh` and one line in `lib/core.sh`.
 
 | Kind | Use when | Panel |
 |------|----------|-------|
-| `tokens` | The plan has usage windows that reset (5-hour, weekly, monthly) | AI Tokens ✦ |
-| `credits` | You buy credit up front and it runs down | AI Credits ◆ |
+| `tokens` | The plan has usage windows, reported as a percentage (5-hour, weekly, monthly) | AI Tokens ✦ |
+| `credits` | There is an amount that runs down: credit you bought, or a plan's credits, even when they reset | AI Credits ◆ |
 
 ## 2. Register it
 
@@ -29,13 +29,19 @@ It must:
 2. Call `ai_get <url> "<header lines>"` exactly once per endpoint you need. Read-only
    endpoints only (see [Security & privacy](03-security-privacy.md)).
 3. Leave `AI_CODE` at the HTTP status. If the API reports errors inside a 200 body,
-   copy the real code into `AI_CODE`.
+   copy the real code into `AI_CODE`. If a valid key can lack a permission, set
+   `AI_CODE=noscope` for that answer and name the permission in `AI_SCOPE`, so the panel
+   doesn't call a good key rejected.
 4. On success, set `AI_ROW` to one tab-separated line in the shape for its kind:
 
 ```
 tokens:   plan  pct1  window1  reset1_epoch  pct2  window2  reset2_epoch
-credits:  currency  left  total  spent_day  spent_week  spent_month  label  detail
+credits:  currency  left  total  spent_day  spent_week  spent_month  label  detail  [reset_epoch]
 ```
+
+`currency` is a code (`USD`), or `credits` for whole credits instead of money. Then `left`
+may be negative (over the limit), the Usage row shows `total - left`, and `reset_epoch`
+says when the allowance starts again (`0` when the API doesn't say).
 
 `window` is in seconds (`18000` = 5h, `604800` = Week) or a short literal label.
 Use `-` for any value the API doesn't report. Use `0` as a reset epoch only when no

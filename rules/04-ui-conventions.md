@@ -65,6 +65,8 @@ Every panel folds to its title line. A folded title shows the panel's summary
 | Bytes | `g3_bytes n` | `1.5K` `3.0G` |
 | Durations | `g3_duration secs` | `3d 4h` `2h 05m` `7m` |
 | Money | `ai_money cur amount` | `$8.20` `¥12.34` |
+| Counts, exact | `g3_count n` | `12,101` |
+| Counts beside a bar or in a title | `g3_count_short n` (rounded down) | `9,000` `108K` `1.22M` |
 
 Bars are green below 60%, yellow below 85%, red above. Don't invent other color scales.
 
@@ -80,14 +82,17 @@ Bars are green below 60%, yellow below 85%, red above. Don't invent other color 
 ## Groups
 
 The grid pairs panels only within a group: `system`, `tokens` (AI Tokens, ✦) and
-`credits` (AI Credits, ◆). Subscription panels show windows that reset. Credit panels
-show money that runs down. Never mix the two shapes.
+`credits` (AI Credits, ◆). Subscription panels show how full each window is, in percent.
+Credit panels show an amount that runs down: money, or a plan's credits, which may also
+reset. What the service counts decides the shape: an amount left is a credit panel even
+when it resets. Never mix the two shapes.
 
 ## Wording
 
 - AI panel titles read `AI Tokens · <Provider>` or `AI Credits · <Provider>`.
 - States use one word followed by a hint: `expired · run claude to sign in again`,
-  `rejected · check DEEPSEEK_API_KEY`, `rate limited · retrying in 30m`.
+  `rejected · check DEEPSEEK_API_KEY`, `no access · allow User: Read on the key`,
+  `rate limited · retrying in 30m`.
 - Numbers that aren't fresh keep their place and say so: `12m ago · retry 4m` at the end
   of the last row (tokens) or as a `Status` last row (credits). An estimated value is
   marked `~`.

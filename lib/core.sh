@@ -9,7 +9,7 @@ G3_STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/g3rm0n"
 
 G3_SECTIONS=(cpu memory disk power processes network ai-tokens ai-credits)
 G3_HEADER="logo health host os date time"   # header components, in order (lib/header.sh)
-G3_PROVIDERS=(claude codex zai deepseek openrouter)
+G3_PROVIDERS=(claude codex zai deepseek openrouter elevenlabs)
 
 declare -gA G3_SECTION_LABEL=(
   [cpu]="CPU" [memory]="Memory" [disk]="Disk" [power]="Power & thermals"
@@ -24,7 +24,7 @@ declare -gA G3_SECTION_NOTE=(
   [processes]="busiest processes"
   [network]="throughput, interface, VPN"
   [ai-tokens]="subscription limits: Claude, Codex, Z.ai"
-  [ai-credits]="prepaid API balance: DeepSeek, OpenRouter"
+  [ai-credits]="API credits left: DeepSeek, OpenRouter, ElevenLabs"
 )
 
 g3_colors() {
@@ -55,6 +55,28 @@ g3_bytes_r() {
   printf -v REPLY '%d.%d%s' $(( tenths / 10 )) $(( tenths % 10 )) "${units:i+1:1}"
 }
 g3_bytes() { g3_bytes_r "$@"; printf '%s' "$REPLY"; }
+
+# 1234567 -> "1,234,567"
+g3_count_r() {
+  local n=${1:-0} s=""
+  while (( ${#n} > 3 )); do s=",${n: -3}$s" n=${n:0:${#n}-3}; done
+  REPLY=$n$s
+}
+g3_count() { g3_count_r "$@"; printf '%s' "$REPLY"; }
+
+# 9000 -> "9,000", 108899 -> "108K", 1220001 -> "1.22M": at most 5 columns. Rounded
+# down, so what is left is never overstated.
+g3_count_short_r() {
+  local n=${1:-0} unit=K size=1000 frac
+  (( n < 10000 )) && { g3_count_r "$n"; return; }
+  if (( n >= 1000000000 )); then unit=B size=1000000000; elif (( n >= 1000000 )); then unit=M size=1000000; fi
+  printf -v frac '%02d' $(( n % size * 100 / size ))
+  n=$(( n / size ))
+  if (( n >= 100 )); then frac=""; elif (( n >= 10 )); then frac=${frac:0:1}; fi   # three digits in all
+  [[ $frac == *[1-9]* ]] && n+=.$frac
+  REPLY=$n$unit
+}
+g3_count_short() { g3_count_short_r "$@"; printf '%s' "$REPLY"; }
 
 # seconds -> "3d 4h" / "2h 05m" / "7m"
 g3_duration_r() {

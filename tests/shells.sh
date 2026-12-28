@@ -27,7 +27,8 @@ export HOME=$tmp/home XDG_CONFIG_HOME=$tmp/config XDG_CACHE_HOME=$tmp/cache COLU
 mkdir -p "$HOME" "$tmp/bin"
 ln -s "$root/g3rm0n" "$tmp/bin/g3rm0n"
 export PATH="$root/tests/mock:$tmp/bin:$PATH"
-unset CLAUDE_CONFIG_DIR CODEX_HOME GLM_API_KEY ZAI_API_KEY Z_AI_API_KEY DEEPSEEK_API_KEY OPENROUTER_API_KEY NO_COLOR
+unset CLAUDE_CONFIG_DIR CODEX_HOME GLM_API_KEY ZAI_API_KEY Z_AI_API_KEY DEEPSEEK_API_KEY OPENROUTER_API_KEY \
+  ELEVENLABS_API_KEY ELEVEN_API_KEY NO_COLOR
 # zsh: let a developer's ~/.zshenv point zsh at its modules when it isn't installed
 # system-wide; on a normal install ZDOTDIR is simply a folder with no rc files
 export ZDOTDIR=${G3_TEST_ZDOTDIR:-$tmp/zdot}

@@ -3,8 +3,9 @@
 **A live terminal dashboard for your Linux, Mac or Windows PC and your AI usage.**
 
 Type `g3rm0n` to see CPU, memory, disk, power, processes and network at a glance.
-Next to them are your AI subscription limits (Claude, Codex, Z.ai) and prepaid API
-balances (DeepSeek, OpenRouter). It's pure bash, has no daemon, and only ever reads.
+Next to them are your AI subscription limits (Claude, Codex, Z.ai) and the API credits
+you have left (DeepSeek, OpenRouter, ElevenLabs). It's pure bash, has no daemon, and
+only ever reads.
 
 [![ci](https://github.com/iamgerwin/g3rm0n/actions/workflows/ci.yml/badge.svg)](https://github.com/iamgerwin/g3rm0n/actions/workflows/ci.yml)
 [![release](https://img.shields.io/github/v/release/iamgerwin/g3rm0n)](https://github.com/iamgerwin/g3rm0n/releases)
@@ -93,6 +94,11 @@ Left   ¥110.00 · prepaid balance                Spent  ███████�
 Usage  not reported by this API                 Usage  $0.42 day · $3.10 wk · $12.50 mo
 Split  topped up ¥100.00 · granted ¥10.00       Key    no spend cap
 
+▾ ◆ AI Credits · ElevenLabs ──────────────── 8
+Spent  █░░░░░░░░░   10% · 108K left of 121K
+Usage  12,101 used · resets in 12d 4h
+Plan   creator
+
 g3rm0n v0.2.1 · every 2s · 1-8 or click a title to fold · -/+ all · r refresh · q quit
 ```
 <!-- /sample -->
@@ -107,7 +113,8 @@ g3rm0n v0.2.1 · every 2s · 1-8 or click a title to fold · -/+ all · r refres
   next to the date and time, in a header you can rearrange.
 - **AI Tokens:** how much of each subscription's 5-hour and weekly window you've used,
   and when each one resets.
-- **AI Credits:** how much prepaid balance is left and what you've spent per day, week and month.
+- **AI Credits:** how much of your balance or plan credits is left, what you've used, and
+  when plan credits reset.
 - **Your choice of panels.** `g3rm0n setup` picks sections, providers and the refresh rate.
 - **Fold what you don't need.** Click a panel's title, or press its section's digit,
   to fold it into a one-line summary. g3rm0n remembers your folds.
@@ -324,6 +331,8 @@ Tools  █░░░░░░░░░   10% · resets in 9d 23h
 Left   36% of 5h window · lite plan
 
 ▸ ◆ AI Credits · DeepSeek · ¥110.00 left ─── 8  ▸ ◆ AI Credits · OpenRouter · $8.20 left ─── 8
+
+▸ ◆ AI Credits · ElevenLabs · 108K left ──── 8
 ```
 <!-- /sample -->
 
@@ -395,14 +404,20 @@ Without a config, g3rm0n shows every section and every provider it can find.
 | ✦ AI Tokens | Z.ai | 5-hour limit, plus the weekly limit or the monthly tool quota | `GLM_API_KEY`, `ZAI_API_KEY` or `Z_AI_API_KEY` |
 | ◆ AI Credits | DeepSeek | Balance and topped-up/granted split | `DEEPSEEK_API_KEY` |
 | ◆ AI Credits | OpenRouter | Credits left, spend per day/week/month, key cap | `OPENROUTER_API_KEY` |
+| ◆ AI Credits | ElevenLabs | Plan credits left and used, when they reset, plan | `ELEVENLABS_API_KEY` or `ELEVEN_API_KEY` |
 
 A panel appears only when its credential exists. For Claude and Codex, sign in with
 their own CLI. For the others, g3rm0n looks for an API key.
 
+Claude and Codex usage comes from the same endpoints their official CLIs use for
+their own usage screens. Those endpoints aren't publicly documented and may change.
+If a provider changes its format, that one panel shows an error and the rest of the
+dashboard keeps working.
+
 ### Where g3rm0n looks for an API key
 
 It uses the first key it finds, in this order. `<provider>` is the name in lowercase
-letters, such as `openrouter`, `deepseek` or `zai`:
+letters, such as `openrouter`, `elevenlabs` or `zai`:
 
 | # | Place | Notes |
 |---|-------|-------|
@@ -437,10 +452,26 @@ openrouter.credentials = dotenv:~/work/keys.env
 
 `g3rm0n setup --show` tells you which place each key was found in, never the key.
 
-Claude and Codex usage comes from the same endpoints their official CLIs use for
-their own usage screens. Those endpoints aren't publicly documented and may change.
-If a provider changes its format, that one panel shows an error and the rest of the
-dashboard keeps working.
+### ElevenLabs
+
+ElevenLabs keys can be restricted, and g3rm0n needs one permission: **User: Read**
+(`user_read`). The safest choice is a separate key for g3rm0n with only that permission,
+because it can't generate audio or spend credits. Create it under
+[API Keys](https://elevenlabs.io/app/developers/api-keys) and save it in
+`~/.elevenlabs.env`:
+
+```bash
+ELEVENLABS_API_KEY=your-key
+```
+
+- The panel shows the credits ElevenLabs reports for your plan in the current period.
+  Their API doesn't say whether Pay As You Go top-ups are included, so check your
+  Subscription page if you use them.
+- A credit limit set on a single key isn't reported, so that key can stop working while
+  the plan still has credits left.
+- New usage can take a few minutes to appear.
+- Accounts in an EU, India or Singapore data region aren't supported yet. They use
+  their own servers and keys, so the panel says `Key rejected`.
 
 ## Privacy & security
 
@@ -459,10 +490,10 @@ dashboard keeps working.
   command-line arguments.
 - **Only the numbers are cached.** `~/.cache/g3rm0n/ai` (mode 700) holds usage figures
   and status codes, never responses or tokens.
-- **Calls are gentle.** Claude is asked at most every 5 minutes and the others every
-  minute (set `<provider>.refresh` to change it). After a rate limit, g3rm0n follows
-  the server's `Retry-After`, or waits 5, 10, 20 and up to 60 minutes. Only one
-  g3rm0n at a time calls a provider, and every open window shares the result.
+- **Calls are gentle.** Claude and ElevenLabs are asked at most every 5 minutes and the
+  others every minute (set `<provider>.refresh` to change it). After a rate limit,
+  g3rm0n follows the server's `Retry-After`, or waits 5, 10, 20 and up to 60 minutes.
+  Only one g3rm0n at a time calls a provider, and every open window shares the result.
 - **Only layout is remembered.** `~/.local/state/g3rm0n/folded` lists which panels
   are folded. Nothing else is written outside the cache. (On macOS, the cache also
   holds a short-lived CPU measurement while g3rm0n runs, removed when it exits.)
@@ -478,22 +509,23 @@ keys it doesn't manage (such as `mouse`) exactly as you wrote them.
 ```ini
 sections = cpu memory disk power processes network ai-tokens ai-credits
 interval = 2
-providers = claude codex zai openrouter
+providers = claude codex zai openrouter elevenlabs
 claude.credentials = file:~/.claude/.credentials.json
 codex.credentials = file:~/.codex/auth.json
 zai.credentials = auto
 openrouter.credentials = auto
+elevenlabs.credentials = dotenv:~/work/voice.env
 ```
 
 | Key | Meaning |
 |-----|---------|
 | `sections` | Panels to show (space-separated) |
 | `interval` | Seconds between refreshes (whole number, 1 or more) |
-| `providers` | AI providers to show: `auto` (every one detected), a list, or `none` |
+| `providers` | AI providers to show: `auto` (every one detected), a list, or `none`. `setup` writes a list, so add new providers to it or run `setup` again |
 | `<provider>.credentials` | Where that provider's credential lives (see below). Default `auto` |
 | `mouse` | `on` (default) lets you click titles to fold; `off` leaves the mouse to the terminal |
 | `header` | The header's parts, in order: any of `logo` `health` `host` `os` `kernel` `date` `time` (default `logo health host os date time`) |
-| `<provider>.refresh` | Seconds between calls to that provider, e.g. `claude.refresh = 600` (default 300 for Claude, 60 for the others; never below 60) |
+| `<provider>.refresh` | Seconds between calls to that provider, e.g. `claude.refresh = 600` (default 300 for Claude and ElevenLabs, 60 for the others; never below 60) |
 
 | `<provider>.credentials` | Meaning |
 |--------------------------|---------|
@@ -522,12 +554,13 @@ older name the variable; change it to `auto` to let the key move.
 | macOS asks whether `security` may use "Claude Code-credentials" | That's g3rm0n reading Claude Code's login for the Claude panel. Choose **Always Allow**, or **Deny** to hide the panel |
 | Only one column, or the bottom cut off, in a big window | Fixed in 0.1.5: g3rm0n now asks the terminal for its size instead of `tput`, whose macOS version always reported 80×24 |
 | `Key rejected · check DEEPSEEK_API_KEY` | The key is wrong or revoked. Replace it in the place that is named: a variable or a file. If it says `see g3rm0n setup --show`, that command names it |
+| `Key no access · allow User: Read on the key` | The ElevenLabs key works but lacks that permission. Edit the key and allow it ([ElevenLabs](#elevenlabs)) |
 | `12m ago · retry 4m` | The provider rate-limited g3rm0n. The numbers shown are the last good reading, and g3rm0n waits as long as the provider asks before trying again. To ask even less often, raise `claude.refresh` |
 | `rate limited · retrying in 30m` | Rate limited before g3rm0n had any numbers. It waits by itself; nothing to do |
 | `~0%` and `new window` | That window reset while g3rm0n was waiting, so it starts over. It's an estimate until the next reading |
 | `Temp  no sensors exposed` | No readable sensor. Run `g3rm0n sensors` to see what the system returned |
 | No AI panels at all | Install `curl` and `jq`, then run `g3rm0n setup --show` |
-| A provider is missing | Run `g3rm0n setup --show` to see whether its credential was found |
+| A provider is missing | Run `g3rm0n setup --show` to see whether its credential was found. If it was, add the provider to `providers` in the config, or run `g3rm0n setup` again |
 | Key is set but shows *not found* | It isn't exported. Use `export` (bash/zsh), `set -gx` (fish), `setenv` (tcsh), or on Windows `setx` and a new terminal. Or keep it in [a file](#where-g3rm0n-looks-for-an-api-key) |
 | *not found · the config names …* | The config names a place that has no key. Put the key there, or set `<provider>.credentials = auto` |
 | `g3rm0n` is not recognized (Windows) | Open a new terminal: the PATH change reaches new windows only. Still missing? Run the installer again |
