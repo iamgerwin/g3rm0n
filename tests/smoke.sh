@@ -98,6 +98,22 @@ out=$(bare "$g3" setup --show 2>&1)
 check "setup --show says which location is missing" contains "$out" "not found · the config names dotenv:~/gone.env"
 OPENROUTER_API_KEY=fake-key "$g3" setup --defaults >/dev/null 2>&1
 check "setup replaces a location that is gone"    grep -qx 'openrouter.credentials = auto' "$cfg"
+# a CLI that is signed out: its own login file is not a place the user named, also when
+# setup wrote it to the config
+none=$HOME/signed-out; mkdir -p "$none/config/g3rm0n"
+signed_out() { env HOME="$none" XDG_CONFIG_HOME="$none/config" "$g3" setup --show 2>&1; }
+out=$(signed_out)
+check "signed out, no config: says to sign in"    contains "$out" "not found · sign in to Codex"
+# shellcheck disable=SC2088  # the config holds a literal "~"
+for f in '~/.codex/auth.json' "$none/.codex/auth.json"; do
+  printf 'codex.credentials = file:%s\n' "$f" >"$none/config/g3rm0n/config"
+  out=$(signed_out)
+  check "signed out, its default file in the config: that config is read" contains "$out" "codex.credentials = file:$f"
+  check "signed out, its default file in the config: says to sign in" contains "$out" "not found · sign in to Codex"
+done
+printf 'codex.credentials = file:~/work/auth.json\n' >"$none/config/g3rm0n/config"
+out=$(signed_out)
+check "a login file named by hand is still named" contains "$out" "not found · the config names file:~/work/auth.json"
 
 printf 'sections = cpu\ninterval = 3\n' >"$cfg"
 out=$("$g3" --once 2>&1)

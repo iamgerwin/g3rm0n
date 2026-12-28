@@ -6,7 +6,7 @@ All notable changes to g3rm0n are documented here. The format follows
 
 ## [Unreleased]
 
-## [0.2.2] - 2026-12-28
+## [0.2.2] - 2026-12-29
 
 ### Added
 

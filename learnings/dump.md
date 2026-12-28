@@ -18,6 +18,18 @@ Format of an entry:
 
 ---
 
+## 2026-12-28 · setup · A new message replaced the right one for a signed-out CLI
+- **What happened:** after setup learned to say `not found · the config names <place>`, it
+  said so for Claude and Codex too when they were only signed out, even without a config.
+  It should have said `sign in to Codex`. A review caught it before the release.
+- **Cause:** the note took any reference other than `auto` for one the user had named, but
+  setup fills in the CLI's own login file or Keychain item itself. The new tests covered
+  API keys only.
+- **Lesson:** a message about the user's choice needs proof that it was their choice.
+  When a function serves both kinds of provider (a CLI's login, an API key), test both.
+- **Enforced by:** tests/smoke.sh, tests/platform.sh (Keychain), tests/shells.sh (the
+  interactive step).
+
 ## 2026-12-28 · AI · A plan said a CLI had no saved login, but it has one
 - **What happened:** the plan for the ElevenLabs panel said its CLI keeps no login, so
   there was nothing to look for. `elevenlabs auth login` does save one, in the system

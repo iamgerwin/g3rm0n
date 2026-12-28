@@ -119,6 +119,8 @@ out=$(kc "$root/g3rm0n" setup --show 2>&1)
 check "darwin keychain: setup says where it was found"  contains "$out" "found · macOS Keychain"
 kc "$root/g3rm0n" setup --defaults >/dev/null 2>&1
 check "darwin keychain: config references, never stores" bash -c "grep -qx 'claude.credentials = keychain:Claude Code-credentials' '$k/config/g3rm0n/config' && ! grep -q accessToken '$k/config/g3rm0n/config' && ! grep -rq test '$k/cache/g3rm0n/ai'"
+out=$(G3_MOCK_KEYCHAIN=empty kc "$root/g3rm0n" setup --show 2>&1)
+check "darwin keychain: signed out, says to sign in"    contains "$out" "not found · sign in to Claude"
 rm -rf "$k/cache" "$k/config"
 out=$(G3_MOCK_KEYCHAIN=empty kc "$root/g3rm0n" --once -s ai-tokens 2>&1)
 check "darwin keychain: no panel without a login"       lacks "$out" "AI Tokens · Claude"

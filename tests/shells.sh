@@ -130,6 +130,7 @@ else
     out=$(pty "$sh" '\r' '\r' '\r')
     case $sh in fish) hint='set -gx GLM_API_KEY …' ;; *) hint='export GLM_API_KEY=…' ;; esac
     check "$sh: provider step hint in $sh syntax" contains "$out" "$hint"
+    check "$sh: provider step says to sign in to a CLI" contains "$out" "not found · sign in to Codex"
     check "$sh: defaults kept on enter" grep -q '^sections = cpu memory disk power processes network ai-tokens ai-credits$' "$cfg"
     rm -f "$cfg"
     out=$(pty "$sh" q)
