@@ -58,8 +58,10 @@ first on the clean test PATH so a custom installation works without Homebrew.
 `tests/ai.sh` covers the AI refresh policy with the mock `curl` and its request log:
 intervals and `<provider>.refresh`, backoff and `Retry-After`, the cross-process
 lock (several copies at once make one call), legacy status files, what panels show
-while rate limited or offline, and windows that reset while waiting. Any change to
-how or how often a provider is called needs a case there.
+while rate limited or offline, and windows that reset while waiting. It also covers
+where an API key is found: every form of a `NAME=value` file, the order of the places,
+and that a place named in the config never falls back. Any change to how or how often a
+provider is called, or where a credential is read, needs a case there.
 
 `tests/ui.sh` unit-tests the pure pieces of the interactive dashboard (input
 decoding, key bindings, fold state, titles, layout and hit-testing) and then drives

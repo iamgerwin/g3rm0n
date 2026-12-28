@@ -381,7 +381,7 @@ toggle, `a` to select all or none, and enter to save:
 | Command | What it does |
 |---------|--------------|
 | `g3rm0n setup --defaults` | Writes a config with every section and every detected provider, without prompting |
-| `g3rm0n setup --show` | Prints the current config and what was detected |
+| `g3rm0n setup --show` | Prints the current config and where each credential was found |
 | `g3rm0n setup --reset` | Deletes the config (back to built-in defaults) |
 
 Without a config, g3rm0n shows every section and every provider it can find.
@@ -396,10 +396,46 @@ Without a config, g3rm0n shows every section and every provider it can find.
 | ◆ AI Credits | DeepSeek | Balance and topped-up/granted split | `DEEPSEEK_API_KEY` |
 | ◆ AI Credits | OpenRouter | Credits left, spend per day/week/month, key cap | `OPENROUTER_API_KEY` |
 
-A panel appears only when its credential exists. Sign in with that tool's own CLI, or
-export the key in your shell profile (see [Shells](#shells) for the syntax). The key
-must be **exported**: a plain `VAR=...` in bash or zsh, or `set -g` without `-x` in
-fish, stays inside that shell and g3rm0n can't see it.
+A panel appears only when its credential exists. For Claude and Codex, sign in with
+their own CLI. For the others, g3rm0n looks for an API key.
+
+### Where g3rm0n looks for an API key
+
+It uses the first key it finds, in this order. `<provider>` is the name in lowercase
+letters, such as `openrouter`, `deepseek` or `zai`:
+
+| # | Place | Notes |
+|---|-------|-------|
+| 1 | An exported variable | The name in the table above, e.g. `OPENROUTER_API_KEY` |
+| 2 | `~/.config/<provider>/.env` | Or under `$XDG_CONFIG_HOME`, when you set it |
+| 3 | `~/.<provider>.env` | |
+| 4 | `~/.<provider>/.env` | |
+| 5 | `~/.env` | One file for several keys |
+
+A **variable** must be exported in the shell that starts g3rm0n (see [Shells](#shells)
+for the syntax). A plain `VAR=...` in bash or zsh, or `set -g` without `-x` in fish,
+stays inside that shell and g3rm0n can't see it.
+
+A **file** holds the same name, one `NAME=value` per line. Quotes, comments and a
+leading `export` are fine. Keep it private with `chmod 600`:
+
+```bash
+OPENROUTER_API_KEY=sk-or-...
+```
+
+g3rm0n reads the file and never runs it, so `$(command)`, `${OTHER}` and `op://…`
+references don't work there. It never looks in the folder you start it from. A key you
+change in a file is used from the next refresh; a key you add for the first time shows
+up when you restart g3rm0n.
+
+**Is your key somewhere else?** Name the place in the [config](#configuration), and
+g3rm0n uses only that one:
+
+```ini
+openrouter.credentials = dotenv:~/work/keys.env
+```
+
+`g3rm0n setup --show` tells you which place each key was found in, never the key.
 
 Claude and Codex usage comes from the same endpoints their official CLIs use for
 their own usage screens. Those endpoints aren't publicly documented and may change.
@@ -408,8 +444,11 @@ dashboard keeps working.
 
 ## Privacy & security
 
-- **Nothing is stored.** The config holds references such as `env:GLM_API_KEY`,
+- **Nothing is stored.** The config holds references such as `auto`, `env:GLM_API_KEY`,
   `file:~/.codex/auth.json` or `keychain:Claude Code-credentials`, never key values.
+- **Key files are read, never run.** g3rm0n looks for a provider's key by name in
+  [a short list of files](#where-g3rm0n-looks-for-an-api-key), and ignores everything
+  else in them.
 - **The macOS Keychain is asked, not copied.** Finding Claude Code's login reads the
   item's name only. Its token is read when the Claude panel refreshes, sent only to
   Anthropic, and never written anywhere. macOS may ask once whether `security` may
@@ -442,8 +481,8 @@ interval = 2
 providers = claude codex zai openrouter
 claude.credentials = file:~/.claude/.credentials.json
 codex.credentials = file:~/.codex/auth.json
-zai.credentials = env:GLM_API_KEY
-openrouter.credentials = env:OPENROUTER_API_KEY
+zai.credentials = auto
+openrouter.credentials = auto
 ```
 
 | Key | Meaning |
@@ -451,10 +490,23 @@ openrouter.credentials = env:OPENROUTER_API_KEY
 | `sections` | Panels to show (space-separated) |
 | `interval` | Seconds between refreshes (whole number, 1 or more) |
 | `providers` | AI providers to show: `auto` (every one detected), a list, or `none` |
-| `<provider>.credentials` | Where that provider's credential lives: `file:<path>`, `env:<VARIABLE>` or (macOS) `keychain:<service>` |
+| `<provider>.credentials` | Where that provider's credential lives (see below). Default `auto` |
 | `mouse` | `on` (default) lets you click titles to fold; `off` leaves the mouse to the terminal |
 | `header` | The header's parts, in order: any of `logo` `health` `host` `os` `kernel` `date` `time` (default `logo health host os date time`) |
 | `<provider>.refresh` | Seconds between calls to that provider, e.g. `claude.refresh = 600` (default 300 for Claude, 60 for the others; never below 60) |
+
+| `<provider>.credentials` | Meaning |
+|--------------------------|---------|
+| `auto` | Look in [the usual places](#where-g3rm0n-looks-for-an-api-key) every time, so a key can move |
+| `env:<VARIABLE>` | An API key in this exported variable |
+| `dotenv:<path>` | An API key in this `NAME=value` file |
+| `file:<path>` | The JSON login file of a CLI (Claude, Codex) |
+| `keychain:<service>` | An API key or a CLI's login in the macOS Keychain |
+
+When you name a place, g3rm0n never falls back to another one, so it can't show a
+different account without telling you. `setup` writes `auto` for API keys and keeps a
+place you named, as long as a key is found there. Configs written by g3rm0n 0.2.1 or
+older name the variable; change it to `auto` to let the key move.
 
 | Environment variable | Effect |
 |----------------------|--------|
@@ -469,14 +521,15 @@ openrouter.credentials = env:OPENROUTER_API_KEY
 | `Login expired · run claude to sign in again` | Open that CLI once so it refreshes its own login |
 | macOS asks whether `security` may use "Claude Code-credentials" | That's g3rm0n reading Claude Code's login for the Claude panel. Choose **Always Allow**, or **Deny** to hide the panel |
 | Only one column, or the bottom cut off, in a big window | Fixed in 0.1.5: g3rm0n now asks the terminal for its size instead of `tput`, whose macOS version always reported 80×24 |
-| `Key rejected · check DEEPSEEK_API_KEY` | The key is wrong or revoked. Export a valid one |
+| `Key rejected · check DEEPSEEK_API_KEY` | The key is wrong or revoked. Replace it in the place that is named: a variable or a file. If it says `see g3rm0n setup --show`, that command names it |
 | `12m ago · retry 4m` | The provider rate-limited g3rm0n. The numbers shown are the last good reading, and g3rm0n waits as long as the provider asks before trying again. To ask even less often, raise `claude.refresh` |
 | `rate limited · retrying in 30m` | Rate limited before g3rm0n had any numbers. It waits by itself; nothing to do |
 | `~0%` and `new window` | That window reset while g3rm0n was waiting, so it starts over. It's an estimate until the next reading |
 | `Temp  no sensors exposed` | No readable sensor. Run `g3rm0n sensors` to see what the system returned |
 | No AI panels at all | Install `curl` and `jq`, then run `g3rm0n setup --show` |
 | A provider is missing | Run `g3rm0n setup --show` to see whether its credential was found |
-| Key is set but shows *not found* | It isn't exported. Use `export` (bash/zsh), `set -gx` (fish), `setenv` (tcsh), or on Windows `setx` and a new terminal |
+| Key is set but shows *not found* | It isn't exported. Use `export` (bash/zsh), `set -gx` (fish), `setenv` (tcsh), or on Windows `setx` and a new terminal. Or keep it in [a file](#where-g3rm0n-looks-for-an-api-key) |
+| *not found · the config names …* | The config names a place that has no key. Put the key there, or set `<provider>.credentials = auto` |
 | `g3rm0n` is not recognized (Windows) | Open a new terminal: the PATH change reaches new windows only. Still missing? Run the installer again |
 | `Git for Windows was not found` when starting g3rm0n | Git for Windows was moved or removed. Run the installer again; it finds it, or offers to install it |
 | `g3rm0n: command not found` | `~/.local/bin` isn't on your `PATH`; the installer printed the line to add for your shell |

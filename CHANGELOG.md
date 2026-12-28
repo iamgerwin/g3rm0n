@@ -6,6 +6,29 @@ All notable changes to g3rm0n are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **API keys are found in files too.** If a key isn't exported, g3rm0n looks for it in
+  `~/.config/<provider>/.env`, `~/.<provider>.env`, `~/.<provider>/.env` and `~/.env`,
+  in that order. This works for every provider that uses an API key. The files are read,
+  never run, and `g3rm0n setup --show` names the one in use.
+- `<provider>.credentials` in the config accepts `auto` (look in the usual places every
+  time) and `dotenv:<path>` (a `NAME=value` file of your choice).
+
+### Changed
+
+- `g3rm0n setup` writes `auto` for API keys, so a key can move without its panel
+  disappearing. An existing config keeps working as it is.
+- If `providers` is `auto` or you have no config, a key in one of the files above now
+  adds that provider's panel, and the calls that come with it.
+- `Key rejected` names the place the key came from, e.g. `check ~/.openrouter.env`.
+
+### Fixed
+
+- `g3rm0n setup --show` said *not found* for a working credential location set by hand,
+  and `g3rm0n setup` overwrote it. Setup now shows it, and keeps it while it works.
+- `keychain:<service>` works for a plain API key, not only for a CLI's JSON login.
+
 ## [0.2.1] - 2026-12-25
 
 ### Changed

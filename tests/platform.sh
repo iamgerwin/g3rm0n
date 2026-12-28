@@ -125,6 +125,13 @@ mkdir -p "$k/home/.claude"; printf '%s' '{"claudeAiOauth":{"accessToken":"test",
 out=$(kc "$root/g3rm0n" setup --show 2>&1)
 check "darwin keychain: a login file still comes first" contains "$out" "found · ~/.claude/.credentials.json"
 
+mkdir -p "$k/config/g3rm0n"; printf 'openrouter.credentials = keychain:plain-key\n' >"$k/config/g3rm0n/config"
+out=$(kc "$root/g3rm0n" --once -s ai-credits 2>&1)
+check "darwin keychain: a plain API key works too"      contains "$out" "\$8.20 left of \$25.00"
+out=$(kc "$root/g3rm0n" setup --show 2>&1)
+check "darwin keychain: and setup finds it"             bash -c "grep -q 'OpenRouter  *found · macOS Keychain' <<<\"\$1\"" _ "$out"
+rm -rf "$k/config"
+
 # ---- 2w. the Windows backend on recorded snapshots -------------------------------------
 win() { PATH="$root/tests/mock/windows:$PATH" G3_PLATFORM=windows "$@"; }
 out=$(win "$root/g3rm0n" --once --no-ai 2>&1)

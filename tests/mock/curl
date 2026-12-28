@@ -6,6 +6,8 @@
 # Retry-After: 1800, "ratelimited-noheader" -> 429 without one. Set G3_MOCK_LOG to a
 # file to record one line per API request. Never put real data in here.
 # Release lookups (install.sh): G3_MOCK_GITHUB=ok (default) | noredirect | down
+# a key on the command line could be read in the process list: refuse it outright
+[[ "$*" == *Bearer* || "$*" == *api-key* ]] && { echo "mock curl: credentials belong on stdin" >&2; exit 2; }
 headers=""
 [[ " $* " == *" -H @- "* ]] && headers=$(cat)
 url=""

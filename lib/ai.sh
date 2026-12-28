@@ -9,10 +9,14 @@
 #            row: currency \t left \t total \t spent_day \t spent_week \t spent_month \t label \t detail
 #            ("-" = not reported by that API)
 #
-# Credentials are referenced, never copied: a provider's credential is either
-# "file:<path>" (the login its own CLI keeps) or "env:<VARIABLE>" (an API key already
-# exported in your shell). g3rm0n reads it at request time, sends it only to that
-# provider's own endpoint, and caches nothing but the usage numbers.
+# Credentials are referenced, never copied. A reference says where one already lives:
+#   file:<path>         the login a provider's own CLI keeps (JSON)
+#   keychain:<service>  the same, or a plain API key, in the macOS Keychain
+#   env:<VARIABLE>      an API key exported in your shell
+#   dotenv:<path>       an API key in a NAME=value file
+#   auto                look in the usual places every time (the default)
+# g3rm0n reads the credential at request time, sends it only to that provider's own
+# endpoint, and caches nothing but the usage numbers.
 #
 # Adding a provider: entries in AI_NAME/AI_KIND (+ AI_ENV or ai_default_file), then
 # ai_fetch_<id> (sets AI_CODE and AI_ROW) and ai_hint_<id>.
@@ -27,6 +31,9 @@ AI_DIR="$G3_CACHE_DIR/ai"
 declare -gA AI_NAME=([claude]="Claude" [codex]="Codex" [zai]="Z.ai" [deepseek]="DeepSeek" [openrouter]="OpenRouter")
 declare -gA AI_KIND=([claude]=tokens [codex]=tokens [zai]=tokens [deepseek]=credits [openrouter]=credits)
 declare -gA AI_ENV=([zai]="GLM_API_KEY ZAI_API_KEY Z_AI_API_KEY" [deepseek]="DEEPSEEK_API_KEY" [openrouter]="OPENROUTER_API_KEY")
+# NAME=value files an API key may be kept in, most specific first, after the exported
+# variable. Never the current folder: what is shown can't depend on where g3rm0n started.
+AI_DOTENV=("{config}/{id}/.env" "{home}/.{id}.env" "{home}/.{id}/.env" "{home}/.env")
 # where a CLI keeps its login in the OS credential store instead of a file (macOS)
 declare -gA AI_KEYCHAIN=([claude]="Claude Code-credentials")
 declare -gA AI_PID=()
@@ -38,7 +45,35 @@ ai_default_file() {
   esac
 }
 
-ai_detect() { # id -> "file:<path>" / "keychain:<service>" / "env:<VAR>" found here, or nothing
+ai_dotenv() { # file id -> the provider's API key from a NAME=value file, or nothing
+  # Parsed, never sourced: sourcing would run whatever is in the file. The last line that
+  # sets a name wins, as in other dotenv readers. Only a regular file is read, because a
+  # named pipe (some password managers use one) would block.
+  local line name val re='^[[:space:]]*(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)[[:space:]]*=[[:space:]]*(.*)$'
+  local -A got=()
+  [[ -f $1 && -r $1 ]] || return 0
+  while IFS= read -r line || [[ -n $line ]]; do
+    line=${line#$'\xef\xbb\xbf'} line=${line%$'\r'}   # a byte order mark, Windows line endings
+    [[ $line =~ $re ]] || continue
+    name=${BASH_REMATCH[2]} val=${BASH_REMATCH[3]}
+    g3_has "${AI_ENV[$2]:-}" "$name" || continue
+    case $val in
+      \"*) val=${val#\"} val=${val%%\"*} ;;
+      \'*) val=${val#\'} val=${val%%\'*} ;;
+      *) val=${val%%[[:space:]]#*} val=${val%"${val##*[![:space:]]}"} ;;
+    esac
+    # only what a token may hold (RFC 6750), so "$(command)", "${OTHER}" and "op://..."
+    # references count as not set instead of being sent as a key
+    [[ $val == *[!A-Za-z0-9._~+/=-]* ]] && val=""
+    got[$name]=$val
+  done <"$1"
+  for name in ${AI_ENV[$2]:-}; do
+    [[ -n ${got[$name]:-} ]] && { printf '%s' "${got[$name]}"; return 0; }
+  done
+  return 0
+}
+
+ai_detect() { # id -> "file:", "keychain:", "env:" or "dotenv:" reference found here, or nothing
   local v f
   f=$(ai_default_file "$1")
   if [[ -n $f ]]; then
@@ -51,19 +86,27 @@ ai_detect() { # id -> "file:<path>" / "keychain:<service>" / "env:<VAR>" found h
   for v in ${AI_ENV[$1]}; do
     [[ -n ${!v:-} ]] && { printf 'env:%s' "$v"; return 0; }
   done
+  for f in "${AI_DOTENV[@]}"; do
+    # (the replacements are quoted: bash 5.2 gives "&" a meaning in an unquoted one)
+    f=${f//'{id}'/"$1"} f=${f//'{home}'/"$HOME"} f=${f//'{config}'/"${XDG_CONFIG_HOME:-$HOME/.config}"}
+    [[ -f $f && -n $(ai_dotenv "$f" "$1") ]] && { printf 'dotenv:%s' "$f"; return 0; }
+  done
   return 0
 }
 
-ai_ref() { # id -> configured reference, falling back to detection
-  local r=${CFG[$1.credentials]:-}
-  if [[ -n $r ]]; then printf '%s' "$r"; else ai_detect "$1"; fi
+ai_ref() { # id -> the reference to use: the place the config names, else what is detected
+  # a place named in the config is the only one tried: falling back to another could show
+  # a different account without saying so
+  local r=${CFG[$1.credentials]:-auto}
+  if [[ $r == auto ]]; then ai_detect "$1"; else printf '%s' "$r"; fi
 }
 
-ai_ref_ready() { # reference -> true when it can be used right now
+ai_ref_ready() { # reference id -> true when it can be used right now
   case $1 in
     file:*) [[ -r $(g3_expand "${1#file:}") ]] ;;
     keychain:*) plat_keychain_has "${1#keychain:}" ;;
     env:*)  local v=${1#env:}; [[ $v =~ ^[A-Za-z_][A-Za-z0-9_]*$ && -n ${!v:-} ]] ;;
+    dotenv:*) [[ -n $(ai_dotenv "$(g3_expand "${1#dotenv:}")" "$2") ]] ;;
     *) return 1 ;;
   esac
 }
@@ -75,18 +118,33 @@ ai_providers() { # -> ids to show, in display order (subscriptions first)
   for id in "${G3_PROVIDERS[@]}"; do
     [[ $want == auto ]] || g3_has "$want" "$id" || continue
     g3_section_on "ai-${AI_KIND[$id]}" || continue
-    ai_ref_ready "$(ai_ref "$id")" && printf '%s\n' "$id"
+    ai_ref_ready "$(ai_ref "$id")" "$id" && printf '%s\n' "$id"
   done
   return 0
 }
 
-ai_secret() { # id jq-path -> secret from the provider's referenced credential
+ai_secret() { # id [jq-path] -> secret from the provider's referenced credential
+  # jq-path finds the token in a CLI's JSON login; an API key is the whole secret
   local ref; ref=$(ai_ref "$1")
   case $ref in
-    file:*) jq -r "$2 // empty" "$(g3_expand "${ref#file:}")" 2>/dev/null ;;
-    keychain:*) plat_keychain_read "${ref#keychain:}" | jq -r "$2 // empty" 2>/dev/null ;;
+    file:*) jq -r "${2:-} // empty" "$(g3_expand "${ref#file:}")" 2>/dev/null ;;
+    keychain:*) if [[ -n ${2:-} ]]; then plat_keychain_read "${ref#keychain:}" | jq -r "$2 // empty" 2>/dev/null
+                else plat_keychain_read "${ref#keychain:}"; fi ;;
     env:*)  local v=${ref#env:}; printf '%s' "${!v:-}" ;;
+    dotenv:*) ai_dotenv "$(g3_expand "${ref#dotenv:}")" "$1" ;;
   esac
+}
+
+ai_hint_key() { # id -> how to fix an API key, naming the place in use: "check ~/.openrouter.env"
+  local ref at; ref=$(ai_ref "$1")
+  case $ref in
+    env:*) at=${ref#env:} ;;
+    keychain:*) at="the Keychain" ;;
+    *:*) at=$(g3_tilde "$(g3_expand "${ref#*:}")") ;;
+    *) at=${AI_ENV[$1]%% *} ;;
+  esac
+  # "Key    rejected · check " leaves 22 of the panel's 46 columns
+  if (( ${#at} <= 22 )); then printf 'check %s' "$at"; else printf 'see g3rm0n setup --show'; fi
 }
 
 # ---- transport ---------------------------------------------------------------
@@ -178,7 +236,7 @@ ai_fetch_zai() {
        (($w.nextResetTime // 0) / 1000 | floor)] | @tsv' <<<"$AI_BODY" 2>/dev/null)
   [[ -n $AI_ROW ]] || AI_CODE=bad
 }
-ai_hint_zai() { printf 'check %s' "$(ai_ref zai | sed 's/^env://')"; }
+ai_hint_zai() { ai_hint_key zai; }
 
 # ---- credit providers --------------------------------------------------------
 
@@ -196,7 +254,7 @@ ai_fetch_deepseek() {
           + (if .is_available == false then " · paused" else "" end))] | @tsv' <<<"$AI_BODY" 2>/dev/null)
   [[ -n $AI_ROW ]] || AI_CODE=bad
 }
-ai_hint_deepseek() { printf 'check %s' "$(ai_ref deepseek | sed 's/^env://')"; }
+ai_hint_deepseek() { ai_hint_key deepseek; }
 
 # OpenRouter: account credits from /credits, spend windows and key cap from /key.
 ai_fetch_openrouter() {
@@ -220,7 +278,7 @@ ai_fetch_openrouter() {
           + (if $d.is_free_tier then " · free tier" else "" end))] | @tsv' 2>/dev/null)
   [[ -n $AI_ROW ]] || AI_CODE=bad
 }
-ai_hint_openrouter() { printf 'check %s' "$(ai_ref openrouter | sed 's/^env://')"; }
+ai_hint_openrouter() { ai_hint_key openrouter; }
 
 # ---- cache + background refresh ----------------------------------------------
 
@@ -359,6 +417,15 @@ ai_spent_r() { # id left total -> REPLY: percent spent, empty when there is no t
   REPLY=${AI_SPENT[$1]}
 }
 
+# Naming the place a key came from means looking for it again, so the hint is worked out
+# once per refresh too, never per frame.
+declare -gA AI_HINT_AT=() AI_HINT=()
+
+ai_hint_r() { # id status-line -> REPLY: how to fix this provider's credential
+  if [[ ${AI_HINT_AT[$1]:-} != "$2" ]]; then AI_HINT[$1]=$("ai_hint_$1"); AI_HINT_AT[$1]=$2; fi
+  REPLY=${AI_HINT[$1]}
+}
+
 # ai_panel id -> PANEL_BODY + PANEL_SUM in the standard layout for its kind.
 # Cached numbers always stay on screen. When they aren't fresh, the panel says how
 # old they are and when the next attempt is ("12m ago · retry 4m"), instead of
@@ -373,9 +440,11 @@ ai_panel() {
   [[ $next =~ ^[0-9]+$ ]] || next=0
   wait=$(( next > EPOCHSECONDS ? next - EPOCHSECONDS : 0 ))
   case $code in
-    401|403) panel_row "$what" "${c_yellow}${bad}${c_off} ${c_dim}· $("ai_hint_$id")${c_off}"
+    401|403) ai_hint_r "$id" "$rest"
+             panel_row "$what" "${c_yellow}${bad}${c_off} ${c_dim}· ${REPLY}${c_off}"
              PANEL_SUM="${c_yellow}${what,,} ${bad}${c_off}" ;;
-    nologin) panel_row "$what" "${c_dim}missing · $("ai_hint_$id")${c_off}"
+    nologin) ai_hint_r "$id" "$rest"
+             panel_row "$what" "${c_dim}missing · ${REPLY}${c_off}"
              PANEL_SUM="${what,,} missing" ;;
   esac
   if [[ ! -r $AI_DIR/$id.row ]]; then
