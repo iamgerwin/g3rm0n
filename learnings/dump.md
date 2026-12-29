@@ -18,6 +18,16 @@ Format of an entry:
 
 ---
 
+## 2026-12-29 · CI · The macOS tests never ran, and it looked like a failure
+- **What happened:** the macOS job of a pull request failed again and again after exactly
+  15 minutes, with no log. v0.2.2 was merged without a macOS test run.
+- **Cause:** GitHub had no free Apple silicon runner and cancelled the job. Its note says
+  `The job was not acquired by Runner`; the check only says `fail`.
+- **Lesson:** read the job's annotations before looking for a bug. When moving to another
+  runner, check that Homebrew has packages for it: Intel Macs get no new ones, so `bash`
+  is compiled and `fish` takes too long.
+- **Enforced by:** review only (`timeout-minutes` stops a slow install).
+
 ## 2026-12-28 · setup · A new message replaced the right one for a signed-out CLI
 - **What happened:** after setup learned to say `not found · the config names <place>`, it
   said so for Claude and Codex too when they were only signed out, even without a config.

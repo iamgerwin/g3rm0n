@@ -32,12 +32,15 @@ jobs:
           copy; sed -i 's/^## \[Unreleased\]$/## [Unreleased]\n\n### Fixed\n\n- CI dry run./' CHANGELOG.md
           scripts/bump-version.sh patch --date 2000-01-01
   test:
-    # the same suites on every platform g3rm0n supports
+    # the same suites on every platform g3rm0n supports. macOS runs on Intel: jobs for
+    # Apple silicon runners waited 15 minutes and were cancelled when GitHub was short of
+    # them. The release check still installs on Apple silicon.
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-26]
+        os: [ubuntu-24.04, macos-15-intel]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -48,14 +51,15 @@ jobs:
       - name: Install bash 5, jq and shells under test (macOS; zsh, dash, ksh, tcsh ship with it)
         if: runner.os == 'macOS'
         run: |
-          brew install bash jq fish mksh
+          # not fish: Homebrew has no Intel package of it, and compiling it takes too long
+          brew install bash jq mksh
           bash --version | head -n1
           /bin/bash --version | head -n1
       - name: Syntax
         run: |
           bash -n g3rm0n install.sh lib/*.sh lib/platform/*.sh completions/g3rm0n.bash tests/*.sh tests/lib/*.sh tests/mock/curl tests/mock/darwin/[a-z]* tests/mock/windows/[a-z]* tests/mock/tput-pipe/tput scripts/*.sh .githooks/* .claude/hooks/*.sh
           zsh -n completions/_g3rm0n tests/zsh-complete.zsh
-          fish --no-execute completions/g3rm0n.fish
+          if [ "$RUNNER_OS" = Linux ]; then fish --no-execute completions/g3rm0n.fish; fi
       - name: ShellCheck
         if: runner.os == 'Linux'
         run: shellcheck -x g3rm0n install.sh lib/*.sh lib/platform/*.sh completions/g3rm0n.bash tests/*.sh tests/lib/*.sh tests/mock/curl scripts/*.sh .githooks/* .claude/hooks/*.sh

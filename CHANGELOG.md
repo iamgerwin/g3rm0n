@@ -6,6 +6,12 @@ All notable changes to g3rm0n are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- For contributors: pull requests and pushes to `main` run the macOS tests on macOS 15
+  (Intel) instead of macOS 26. GitHub often had no free Apple silicon runner, so those
+  tests were cancelled before they started. Release checks still use Apple silicon.
+
 ## [0.2.2] - 2026-12-29
 
 ### Added

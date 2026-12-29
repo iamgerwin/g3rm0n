@@ -19,8 +19,8 @@ tests/install-windows.sh                                       # install.ps1 and
 tests/docs.sh                                                  # docs match the code
 ```
 
-CI runs all suites on Ubuntu 24.04 and macOS 26. Release checks cover older
-runner images too. Write assertions about features, not about one OS:
+CI runs all suites on Ubuntu 24.04 and macOS 15 (Intel). Release checks install on
+older and newer runner images too, including Apple silicon. Write assertions about features, not about one OS:
 use the helpers in `tests/lib/common.sh` (`pty_run`, `file_mode`, `with_timeout`,
 `iso_utc`) instead of `script -c`, `stat -c` or `date -d`, so a test never needs a
 macOS twin.
@@ -80,7 +80,8 @@ Both suites run against temporary config and cache folders and put
 `tests/shells.sh` starts the dashboard, `g3rm0n setup` (interactively, in a
 pseudo-terminal), the installer and the completions from bash, zsh, fish, dash/sh,
 ksh, mksh, tcsh and busybox sh. Shells that aren't installed are reported as `skip`;
-CI installs all of them, so a skip locally is fine but a `FAIL` never is. Anything
+CI installs all of them on Linux (on macOS all but fish and busybox), so a skip locally
+is fine but a `FAIL` never is. Anything
 that prints a command for the user to type, or that touches the installer or the
 completions, needs a case here.
 
