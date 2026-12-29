@@ -466,7 +466,7 @@ ELEVENLABS_API_KEY=your-key
 
 - If the key lacks User: Read but can read [usage statistics](https://elevenlabs.io/docs/api-reference/legacy/usage/get),
   the panel shows credits used since midnight UTC and the date. This fallback depends
-  on a deprecated endpoint. If access is denied there too, the panel shows the permission hint.
+  on a deprecated endpoint. If the endpoint is gone or access is denied there too, the panel shows the permission hint.
 - The panel shows the credits ElevenLabs reports for your plan in the current period.
   Their API doesn't say whether Pay As You Go top-ups are included, so check your
   Subscription page if you use them.

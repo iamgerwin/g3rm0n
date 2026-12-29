@@ -18,6 +18,12 @@ Format of an entry:
 
 ---
 
+## 2026-12-30 · AI · Daily usage fallback errors and formatting
+- **What happened:** a retired endpoint left the panel fetching forever and fractional totals were hard to read.
+- **Cause:** missing endpoint responses had no display state and the panel printed the raw sum.
+- **Lesson:** restore the permission hint on endpoint removal and format the sum like plan credits.
+- **Enforced by:** tests/ai.sh checks 404, 405, 410 and fractional totals in both views.
+
 ## 2026-12-30 · AI · A restricted key can still read usage
 - **What happened:** ElevenLabs showed no access despite readable daily usage.
 - **Cause:** the panel treated subscription denial as denial of every reading.

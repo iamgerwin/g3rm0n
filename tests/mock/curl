@@ -51,6 +51,10 @@ case $key in
       */user/subscription) reply 401 '{"detail":{"status":"missing_permissions"}}' ;;
       *'/usage/character-stats?start_unix='*'&end_unix='*'&metric=credits')
         case $headers in
+          *daily404*) reply 404 '{}' ;;
+          *daily405*) reply 405 '{}' ;;
+          *daily410*) reply 410 '{}' ;;
+          *dailyfraction*) reply 200 '{"usage":{"All":[120999.75,0.75]}}' ;;
           *dailybad*) reply 200 '{"usage":{"All":[1,null]}}' ;;
           *dailylimit*) reply 429 '{}' 'retry-after: 1800' ;;
           *) reply 200 '{"usage":{"All":[10,2],"Other":[12]}}' ;;
