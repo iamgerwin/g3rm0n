@@ -46,6 +46,16 @@ case $key in
          reply 401 '{"detail":{"type":"authentication_error","code":"unauthorized","message":"Invalid API key","status":"invalid_api_key"}}'
        fi
        reply 401 '{"error":"unauthorized"}' ;;
+  daily*)
+    case $url in
+      */user/subscription) reply 401 '{"detail":{"status":"missing_permissions"}}' ;;
+      *'/usage/character-stats?start_unix='*'&end_unix='*'&metric=credits')
+        case $headers in
+          *dailybad*) reply 200 '{"usage":{"All":[1,null]}}' ;;
+          *dailylimit*) reply 429 '{}' 'retry-after: 1800' ;;
+          *) reply 200 '{"usage":{"All":[10,2],"Other":[12]}}' ;;
+        esac ;;
+    esac ;;
   noscope) reply 401 '{"detail":{"type":"authentication_error","code":"unauthorized","message":"The API key you used is missing the permission user_read to execute this operation.","status":"missing_permissions"}}' ;;
   noscope403) reply 403 '{"detail":{"type":"authorization_error","code":"insufficient_permissions"}}' ;;
   ratelimited-noheader) reply 429 '{"error":{"type":"rate_limit_error"}}' ;;

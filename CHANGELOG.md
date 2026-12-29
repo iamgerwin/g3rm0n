@@ -6,6 +6,13 @@ All notable changes to g3rm0n are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.3] - 2026-12-30
+
+### Fixed
+
+- ElevenLabs keys without User: Read can now show daily credits used and the UTC
+  date when usage statistics are accessible. Full plan balances work as before.
+
 ### Changed
 
 - For contributors: pull requests and pushes to `main` run the macOS tests on macOS 15
@@ -398,7 +405,8 @@ First release.
 - User-level installer with fish PATH setup, bash and fish completions, and uninstall.
 - Contribution rules in `rules/`, smoke tests with a mock `curl`, and CI on Ubuntu 22.04 and 24.04.
 
-[Unreleased]: https://github.com/iamgerwin/g3rm0n/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/iamgerwin/g3rm0n/compare/v0.2.3...HEAD
+[0.2.3]: https://github.com/iamgerwin/g3rm0n/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/iamgerwin/g3rm0n/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/iamgerwin/g3rm0n/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/iamgerwin/g3rm0n/compare/v0.1.8...v0.2.0

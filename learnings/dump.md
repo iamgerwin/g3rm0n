@@ -18,6 +18,12 @@ Format of an entry:
 
 ---
 
+## 2026-12-30 · AI · A restricted key can still read usage
+- **What happened:** ElevenLabs showed no access despite readable daily usage.
+- **Cause:** the panel treated subscription denial as denial of every reading.
+- **Lesson:** try usage only on explicit permission errors and date the cached total.
+- **Enforced by:** restricted key and fallback failure cases in tests/ai.sh.
+
 ## 2026-12-29 · CI · The macOS tests never ran, and it looked like a failure
 - **What happened:** the macOS job of a pull request failed again and again after exactly
   15 minutes, with no log. v0.2.2 was merged without a macOS test run.

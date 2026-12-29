@@ -253,6 +253,16 @@ check "elevenlabs: drawn without subshells"       is "$(count_subshells ai_panel
 el bad
 check "elevenlabs: a wrong key"                   contains "$out" "Key    rejected · check ELEVENLABS_API_KEY"
 check "elevenlabs: ... fits the panel"            fits "${PANEL_BODY[@]}"
+el daily
+check "elevenlabs: restricted key sums only All" contains "$out" "12 credits"
+check "elevenlabs: UTC date" contains "$out" "$(date -u +%Y-%m-%d) UTC"
+check "elevenlabs: usage is not a balance" lacks "$out" "left"
+check "elevenlabs: daily summary" contains "$PANEL_SUM" "12 used"
+check "elevenlabs: daily panel fits" fits "${PANEL_BODY[@]}"
+el dailybad
+check "elevenlabs: malformed usage is discarded" test ! -s "$AI_DIR/elevenlabs.row"
+el dailylimit
+check "elevenlabs: usage rate limit" contains "$out" "rate limited"
 for k in noscope noscope403; do
   el $k
   check "elevenlabs: a key without the permission ($k)" is "$out" "Key    no access · allow User: Read on the key"

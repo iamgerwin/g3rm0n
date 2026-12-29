@@ -99,7 +99,7 @@ Spent  █░░░░░░░░░   10% · 108K left of 121K
 Usage  12,101 used · resets in 12d 4h
 Plan   creator
 
-g3rm0n v0.2.2 · every 2s · 1-8 or click a title to fold · -/+ all · r refresh · q quit
+g3rm0n v0.2.3 · every 2s · 1-8 or click a title to fold · -/+ all · r refresh · q quit
 ```
 <!-- /sample -->
 
@@ -229,7 +229,7 @@ before installing it with `winget`. It never installs anything unasked.
 
 | Windows installer option | What it does | In `install.sh` |
 |--------------------------|--------------|-----------------|
-| `-Version 0.2.2` | Install that release | `--version` |
+| `-Version 0.2.3` | Install that release | `--version` |
 | `-From DIR` | Install from an unpacked release or a clone, offline | `--from` |
 | `-Uninstall` | Remove g3rm0n; your config is kept | `--uninstall` |
 | `-Yes` | Install what is missing with `winget`, without asking | |
@@ -238,15 +238,15 @@ before installing it with `winget`. It never installs anything unasked.
 | `-GitRoot DIR` | Where Git for Windows is, when the installer doesn't find it | |
 
 Options need the installer as a file: download `install.ps1` and `install.cmd` (or
-clone the repository) and run `install.cmd -Version 0.2.2`. Piped into `iex`, set
-them in the environment first: `$env:G3_INSTALL_VERSION = '0.2.2'`, and likewise
+clone the repository) and run `install.cmd -Version 0.2.3`. Piped into `iex`, set
+them in the environment first: `$env:G3_INSTALL_VERSION = '0.2.3'`, and likewise
 `G3_INSTALL_YES=1`, `G3_INSTALL_NO_DEPS=1`, `G3_INSTALL_NO_PATH=1`, `G3_INSTALL_GIT_ROOT`.
 
 Other ways:
 
 ```bash
 # a specific version
-curl -fsSL https://raw.githubusercontent.com/iamgerwin/g3rm0n/main/install.sh | bash -s -- --version 0.2.2
+curl -fsSL https://raw.githubusercontent.com/iamgerwin/g3rm0n/main/install.sh | bash -s -- --version 0.2.3
 
 # offline, from an unpacked release (or a clone), copying only the run-time files
 ./install.sh --from ~/Downloads/g3rm0n
@@ -454,7 +454,7 @@ openrouter.credentials = dotenv:~/work/keys.env
 
 ### ElevenLabs
 
-ElevenLabs keys can be restricted, and g3rm0n needs one permission: **User: Read**
+For plan balances and resets, g3rm0n needs **User: Read**
 (`user_read`). The safest choice is a separate key for g3rm0n with only that permission,
 because it can't generate audio or spend credits. Create it under
 [API Keys](https://elevenlabs.io/app/developers/api-keys) and save it in
@@ -464,6 +464,9 @@ because it can't generate audio or spend credits. Create it under
 ELEVENLABS_API_KEY=your-key
 ```
 
+- If the key lacks User: Read but can read [usage statistics](https://elevenlabs.io/docs/api-reference/legacy/usage/get),
+  the panel shows credits used since midnight UTC and the date. This fallback depends
+  on a deprecated endpoint. If access is denied there too, the panel shows the permission hint.
 - The panel shows the credits ElevenLabs reports for your plan in the current period.
   Their API doesn't say whether Pay As You Go top-ups are included, so check your
   Subscription page if you use them.
