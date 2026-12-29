@@ -295,6 +295,19 @@ ai_fetch_elevenlabs() {
     # a restricted key gets the same 401 as a wrong one: only the body tells them apart
     jq -e '[.detail.status?, .detail.code?] | any(. == "missing_permissions" or . == "insufficient_permissions")' \
       <<<"$AI_BODY" >/dev/null 2>&1 && AI_CODE=noscope
+    if [[ $AI_CODE == noscope ]]; then
+      # A restricted key may still read daily usage. Keep the UTC date with cached totals.
+      local now=$EPOCHSECONDS
+      ai_get "https://api.elevenlabs.io/v1/usage/character-stats?start_unix=$(((now - now % 86400) * 1000))&end_unix=$((now * 1000))&metric=credits" "xi-api-key: $key"
+      case $AI_CODE in
+        401|403|404|405|410) AI_CODE=noscope ;;
+        200)
+          AI_ROW=$(jq -r --argjson now "$now" '
+            .usage.All | select(type == "array" and length > 0 and all(.[]; type == "number" and . >= 0))
+            | ["usage", (add | floor), ($now | strftime("%Y-%m-%d"))] | @tsv' <<<"$AI_BODY" 2>/dev/null)
+          [[ -n $AI_ROW ]] || AI_CODE=bad ;;
+      esac
+    fi
     return
   fi
   [[ $AI_CODE == 200 ]] || return
@@ -527,6 +540,14 @@ ai_body_tokens() { # appends to PANEL_BODY: both windows, then headroom in the s
 ai_body_credits() { # appends to PANEL_BODY: balance, spend, provider detail
   local cur left total day week month label detail reset pct bar p m_left m
   IFS=$'\t' read -r cur left total day week month label detail reset <"$AI_DIR/$1.row"
+  if [[ $cur == usage ]]; then
+    g3_count_r "${left%%.*}"; m_left=$REPLY
+    panel_row Used "${c_bold}$m_left credits${c_off}"
+    panel_row Date "$total UTC"
+    if [[ -n $note ]]; then panel_row Status "${note/#${c_dim}· /${c_dim}}"; fi
+    [[ -n $PANEL_SUM ]] || PANEL_SUM="$m_left used · $total UTC"
+    return 0
+  fi
   ai_money_r "$cur" "$left"; m_left=$REPLY
   ai_spent_r "$1" "$left" "$total"; pct=$REPLY
   if [[ -n $pct ]]; then
