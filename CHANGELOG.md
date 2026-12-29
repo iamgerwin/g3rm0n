@@ -10,7 +10,7 @@ All notable changes to g3rm0n are documented here. The format follows
 
 ### Fixed
 
-- ElevenLabs keys without User: Read can now show daily credits used and the UTC
+- ElevenLabs keys without User: Read can now show credits used since midnight UTC and the
   date when usage statistics are accessible. Full plan balances work as before.
 
 ### Changed

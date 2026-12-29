@@ -298,7 +298,7 @@ ai_fetch_elevenlabs() {
     if [[ $AI_CODE == noscope ]]; then
       # A restricted key may still read daily usage. Keep the UTC date with cached totals.
       local now=$EPOCHSECONDS
-      ai_get "https://api.elevenlabs.io/v1/usage/character-stats?start_unix=$((now / 86400 * 86400000))&end_unix=$((now * 1000))&metric=credits" "xi-api-key: $key"
+      ai_get "https://api.elevenlabs.io/v1/usage/character-stats?start_unix=$(((now - now % 86400) * 1000))&end_unix=$((now * 1000))&metric=credits" "xi-api-key: $key"
       case $AI_CODE in
         401|403) AI_CODE=noscope ;;
         200)
